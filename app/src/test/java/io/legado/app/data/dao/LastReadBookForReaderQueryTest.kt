@@ -17,6 +17,26 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [35])
 class LastReadBookForReaderQueryTest {
     @Test
+    fun openingBookImmediatelyUpdatesRecencyWithoutChangingReadingPosition() {
+        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val books = database.bookDao
+            books.insert(Book(bookUrl = "older", durChapterTime = 100, durChapterIndex = 7, durChapterPos = 321),
+                Book(bookUrl = "newer", durChapterTime = 200))
+            assertEquals("newer", books.lastReadBookForReader?.bookUrl)
+            books.markBookOpened("older", 300)
+            assertEquals("older", books.lastReadBookForReader?.bookUrl)
+            val opened = books.getBook("older")!!
+            assertEquals(300L, opened.durChapterTime)
+            assertEquals(7, opened.durChapterIndex)
+            assertEquals(321, opened.durChapterPos)
+            books.markBookOpened("missing", 400)
+            assertEquals("older", books.lastReadBookForReader?.bookUrl)
+        } finally { database.close() }
+    }
+
+    @Test
     fun `reader shortcut includes local comics and keeps text-only lookup separate`() {
         val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
             .allowMainThreadQueries().build()

@@ -276,7 +276,7 @@ class ReadRecordRepositoryTest {
     }
 
     @Test
-    fun `deleting one timeline session keeps other sessions for the same book`() = runBlocking {
+    fun `deleting one daily timeline row removes all visits that day`() = runBlocking {
         val first = session(bookUrl = "https://book.example", start = 1_000, end = 11_000)
         val second = session(bookUrl = "https://book.example", start = 1_311_000, end = 1_321_000)
         val third = session(bookUrl = "https://book.example", start = 2_621_000, end = 2_631_000)
@@ -284,15 +284,15 @@ class ReadRecordRepositoryTest {
         repository.saveReadSession(second)
         repository.saveReadSession(third)
 
-        assertEquals(true, repository.deleteSession(first))
+        assertEquals(true, repository.deleteSession(database.readRecordDao.allSession.single()))
 
         val remaining = database.readRecordDao.getSessionsByBook(deviceId, targetName, author)
-        assertEquals(2, remaining.size)
-        assertEquals(setOf(1_311_000L, 2_621_000L), remaining.map { it.startTime }.toSet())
+        assertEquals(0, remaining.size)
+        assertEquals(0L, repository.getBookReadTime(targetName, author).first())
     }
 
     @Test
-    fun `deleting a merged timeline item removes only its continuous session group`() = runBlocking {
+    fun `deleting a daily row by stable id removes separated visits too`() = runBlocking {
         val first = session(bookUrl = "https://book.example", start = 1_000, end = 11_000)
         val second = session(bookUrl = "https://book.example", start = 21_000, end = 31_000)
         val separate = session(bookUrl = "https://book.example", start = 1_431_000, end = 1_441_000)
@@ -308,11 +308,11 @@ class ReadRecordRepositoryTest {
         assertEquals(true, repository.deleteSession(mergedDisplayItem))
 
         val remaining = database.readRecordDao.getSessionsByBook(deviceId, targetName, author)
-        assertEquals(listOf(1_431_000L), remaining.map { it.startTime })
+        assertEquals(emptyList<Long>(), remaining.map { it.startTime })
     }
 
     @Test
-    fun `cross midnight session splits daily read time without splitting the session`() = runBlocking {
+    fun `cross midnight session splits daily read time and daily rows`() = runBlocking {
         val zone = ZoneId.systemDefault()
         val midnight = ZonedDateTime.of(2026, 9, 23, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
         val record = session(bookUrl = "https://book.example", start = midnight - 120_000, end = midnight + 480_000)
@@ -325,20 +325,22 @@ class ReadRecordRepositoryTest {
         assertEquals(480_000L, database.readRecordDao.getDetail(deviceId, targetName, author, nextDay)?.readTime)
         assertEquals(midnight, database.readRecordDao.getDetail(deviceId, targetName, author, nextDay)?.firstReadTime)
         assertEquals(record.endTime, database.readRecordDao.getDetail(deviceId, targetName, author, nextDay)?.lastReadTime)
-        assertEquals(1, database.readRecordDao.getSessionsByBook(deviceId, targetName, author).size)
+        assertEquals(2, database.readRecordDao.getSessionsByBook(deviceId, targetName, author).size)
     }
 
     @Test
-    fun `deleting cross midnight session clears both daily details`() = runBlocking {
+    fun `deleting one midnight day preserves the other day`() = runBlocking {
         val zone = ZoneId.systemDefault()
         val midnight = ZonedDateTime.of(2026, 9, 24, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
         val record = session(bookUrl = "https://book.example", start = midnight - 120_000, end = midnight + 480_000)
         repository.saveReadSession(record)
 
-        assertEquals(true, repository.deleteSession(database.readRecordDao.allSession.single()))
+        assertEquals(true, repository.deleteSession(database.readRecordDao.allSession.minBy { it.startTime }))
 
-        assertEquals(0, database.readRecordDao.allDetail.size)
-        assertEquals(0, database.readRecordDao.allSession.size)
+        assertEquals(1, database.readRecordDao.allDetail.size)
+        assertEquals(480_000L, database.readRecordDao.allDetail.single().readTime)
+        assertEquals(1, database.readRecordDao.allSession.size)
+        assertEquals(480_000L, repository.getBookReadTime(targetName, author).first())
     }
 
     @Test

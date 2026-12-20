@@ -14,6 +14,26 @@ import org.junit.Test
 
 class ThemeSettingsMappingTest {
 
+    @Test fun `reading refresh defaults independently and round trips a saved selection`() {
+        val defaults = mapOf<String, Any>(PreferKey.wenku8RefreshRate to 120).toTestPreferences().toThemeSettings()
+        assertEquals(30, defaults.readerRefreshRate)
+        assertEquals(120, defaults.wenku8RefreshRate)
+        val saved = defaults.copy(readerRefreshRate = -1)
+        assertEquals(saved, saved.toGatewayPrefMap().toTestPreferences().toThemeSettings())
+    }
+
+    @Test
+    fun `fresh install defaults to archive but existing theme survives`() {
+        assertEquals("wenku8", emptyMap<String, Any?>().toTestPreferences().toThemeSettings().appTheme)
+        val existing = mapOf(PreferKey.appTheme to "12").toTestPreferences().toThemeSettings()
+        assertEquals("12", existing.appTheme)
+        assertEquals(
+            "wenku8",
+            ThemeSettings(appTheme = "wenku8").toGatewayPrefMap()
+                .toTestPreferences().toThemeSettings().appTheme,
+        )
+    }
+
     @Test
     fun `手动护眼和跟随深色模式是独立配置来源`() {
         val automatic = ThemeSettings(
@@ -27,18 +47,18 @@ class ThemeSettingsMappingTest {
     }
 
     @Test
-    fun `Theme gateway 持久化边界固定为 74 键`() {
+    fun `Theme gateway 持久化边界固定为 81 键`() {
         val actualKeys = ThemeSettings().toGatewayPrefMap().keys
         val expectedKeys = ThemeSettings().expectedGatewayPrefMap().keys
 
-        assertEquals(74, actualKeys.size)
+        assertEquals(81, actualKeys.size)
         assertEquals(expectedKeys, actualKeys)
         assertFalse(PreferKey.customMode in actualKeys)
         assertFalse(PreferKey.bookInfoInputColor in actualKeys)
     }
 
     @Test
-    fun `Theme gateway 74 键写读映射逐字段对应`() {
+    fun `Theme gateway 81 键写读映射逐字段对应`() {
         themeMappingSamples().forEach { expected ->
             assertEquals(expected.expectedGatewayPrefMap(), expected.toGatewayPrefMap())
             assertEquals(
@@ -231,6 +251,13 @@ private fun themeMappingSamples(): List<ThemeSettings> {
         base.copy(overrideBaseCardBorder = true),
         base.copy(disableSplicedColumnGroupCornerRadius = true),
         base.copy(enableBlur = true),
+        base.copy(wenku8GlassBlur = 14f),
+        base.copy(wenku8GlassOpacity = .42f),
+        base.copy(wenku8LowPerformance = true),
+        base.copy(wenku8RetainedEffects = 19),
+        base.copy(wenku8RefreshRate = 90),
+        base.copy(readerRefreshRate = 60),
+        base.copy(wenku8ReducedEffects = true),
         base.copy(enableProgressiveBlur = true),
         base.copy(useHyperOs4Components = false),
         base.copy(useFlexibleTopAppBar = true),
@@ -277,6 +304,13 @@ private fun ThemeSettings.expectedGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.disableSplicedColumnGroupCornerRadius to disableSplicedColumnGroupCornerRadius,
     PreferKey.topBarOpacity to topBarOpacity,
     PreferKey.bottomBarOpacity to bottomBarOpacity,
+    PreferKey.wenku8GlassBlur to wenku8GlassBlur,
+    PreferKey.wenku8GlassOpacity to wenku8GlassOpacity,
+    PreferKey.wenku8LowPerformance to wenku8LowPerformance,
+    PreferKey.wenku8RetainedEffects to wenku8RetainedEffects,
+    PreferKey.wenku8RefreshRate to wenku8RefreshRate,
+    PreferKey.readerRefreshRate to readerRefreshRate,
+    PreferKey.wenku8ReducedEffects to wenku8ReducedEffects,
     PreferKey.enableBlur to enableBlur,
     PreferKey.enableProgressiveBlur to enableProgressiveBlur,
     PreferKey.topBarBlurRadius to topBarBlurRadius,

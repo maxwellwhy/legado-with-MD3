@@ -11,6 +11,69 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class BookshelfSettingsMappingTest {
+    @Test fun `archive shelf count defaults to twelve persists independently and clamps invalid backups`() {
+        assertEquals(12, emptyMap<String, Any?>().toTestPreferences().toBookshelfSettings().wenku8ArchiveShelfBookCount)
+        assertEquals(12, BookshelfSettings().wenku8ArchiveShelfBookCount)
+        for (count in listOf(1, 12, 24, 100)) {
+            val values = captureAtomicUpdateValues(
+                current = BookshelfSettings(wenku8ArchiveShelfBookCount = 7),
+                read = { it.toBookshelfSettings() }, toPrefMap = BookshelfSettings::toPrefMap,
+                transform = { it.copy(wenku8ArchiveShelfBookCount = count) })
+            assertEquals(mapOf(PreferKey.wenku8ArchiveShelfBookCount to count), values)
+            assertEquals(count, BookshelfSettings(wenku8ArchiveShelfBookCount = count).toPrefMap()
+                .toTestPreferences().toBookshelfSettings().wenku8ArchiveShelfBookCount)
+        }
+        assertEquals(1, mapOf(PreferKey.wenku8ArchiveShelfBookCount to -9).toTestPreferences().toBookshelfSettings().wenku8ArchiveShelfBookCount)
+        assertEquals(100, mapOf(PreferKey.wenku8ArchiveShelfBookCount to Int.MAX_VALUE).toTestPreferences().toBookshelfSettings().wenku8ArchiveShelfBookCount)
+    }
+
+
+    @Test fun `fresh bookshelf defaults to list but explicitly selected grids survive`() {
+        val defaults = emptyMap<String, Any?>().toTestPreferences().toBookshelfSettings()
+        assertEquals(0, defaults.bookshelfLayoutModePortrait)
+        assertEquals(0, defaults.bookshelfLayoutModeLandscape)
+        assertEquals(defaults, BookshelfSettings())
+        val grids = mapOf(PreferKey.bookshelfLayoutModePortrait to 1, PreferKey.bookshelfLayoutModeLandscape to 1)
+            .toTestPreferences().toBookshelfSettings()
+        assertEquals(1, grids.bookshelfLayoutModePortrait)
+        assertEquals(1, grids.bookshelfLayoutModeLandscape)
+    }
+
+    @Test fun `default shelf places the last opened book first regardless of update time`() {
+        val settings = emptyMap<String, Any?>().toTestPreferences().toBookshelfSettings()
+        assertEquals(0, settings.bookshelfSort)
+        assertEquals(1, settings.bookshelfSortOrder)
+        fun book(url: String, opened: Long, updated: Long) = io.legado.app.ui.main.bookshelf.BookShelfItem(
+            bookUrl = url, name = url, author = "author", origin = "source", originName = "source",
+            coverUrl = null, customCoverUrl = null, durChapterTitle = null,
+            durChapterTime = opened, durChapterPos = 0, latestChapterTitle = null,
+            latestChapterTime = updated, lastCheckCount = 0, totalChapterNum = 1,
+            durChapterIndex = 0, type = 0, group = 0, order = 0,
+        )
+        val first = book("older", 100, 9000)
+        val second = book("last-opened", 300, 1)
+        val third = book("middle", 200, 5000)
+        val repository = BookshelfRepository()
+        fun sorted(books: List<io.legado.app.ui.main.bookshelf.BookShelfItem>) =
+            repository.sortBooks(books, null, settings.bookshelfSort, settings.bookshelfSortOrder).map { it.bookUrl }
+        assertEquals(listOf("last-opened", "middle", "older"), sorted(listOf(first, second, third)))
+        assertEquals(listOf("older", "last-opened", "middle"), sorted(listOf(first.copy(durChapterTime = 400), second, third)))
+    }
+
+
+    @Test
+    fun `drawer style round trips without modifying group selection or book display`() {
+        val original = BookshelfSettings(
+            saveTabPosition = 987654321L,
+            bookshelfSort = 4,
+            bookshelfLayoutModePortrait = 0,
+            bookshelfLayoutModeLandscape = 1,
+        )
+        val drawer = original.copy(bookGroupStyle = 3)
+        val restored = drawer.toPrefMap().toTestPreferences().toBookshelfSettings()
+        assertEquals(drawer, restored)
+        assertEquals(original, restored.copy(bookGroupStyle = original.bookGroupStyle))
+    }
 
     @Test
     fun `旧分组 ID 可读取但写入使用独立键`() {
@@ -123,6 +186,7 @@ class BookshelfSettingsMappingTest {
 
 private fun bookshelfMappingSamples(): List<BookshelfSettings> {
     val base = BookshelfSettings(
+        wenku8ArchiveShelfBookCount = 24,
         bookGroupStyle = 101,
         hideEmptyGroups = false,
         bookshelfSort = 102,
@@ -181,6 +245,7 @@ private fun bookshelfMappingSamples(): List<BookshelfSettings> {
     return listOf(
         base,
         base.copy(hideEmptyGroups = true),
+        base.copy(wenku8ShowArchiveShelf = false),
         base.copy(showUnread = true),
         base.copy(showUnreadNew = true),
         base.copy(showTip = true),
@@ -216,6 +281,8 @@ private fun bookshelfMappingSamples(): List<BookshelfSettings> {
 private fun BookshelfSettings.expectedPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.bookGroupStyle to bookGroupStyle,
     PreferKey.hideEmptyGroups to hideEmptyGroups,
+    PreferKey.wenku8ShowArchiveShelf to wenku8ShowArchiveShelf,
+    PreferKey.wenku8ArchiveShelfBookCount to wenku8ArchiveShelfBookCount,
     PreferKey.bookshelfSort to bookshelfSort,
     PreferKey.bookshelfSortOrder to bookshelfSortOrder,
     PreferKey.showUnread to showUnread,

@@ -13,6 +13,7 @@ import io.legado.app.model.ReadAloud
 import io.legado.app.service.readaloud.ReadAloudBookSession
 import io.legado.app.support.InMemoryAppDatabaseFixture
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,7 @@ class ReadAloudChapterStopProgressTest {
     private lateinit var book: Book
     private lateinit var databaseFixture: InMemoryAppDatabaseFixture
     private val sessionStore = ReadAloudSessionStore()
+    private val settingsGateway = TestReadAloudSettingsGateway()
     private var renderCount = 0
 
     @Before
@@ -49,7 +51,7 @@ class ReadAloudChapterStopProgressTest {
         startKoin {
             modules(module {
                 single { sessionStore }
-                single<ReadAloudSettingsGateway> { TestReadAloudSettingsGateway() }
+                single<ReadAloudSettingsGateway> { settingsGateway }
             })
         }
         setServiceFlag("isRun", false)
@@ -171,6 +173,22 @@ class ReadAloudChapterStopProgressTest {
         assertEquals(0, renderCount)
     }
 
+    @Test
+    fun wenku8OnlineChapterTimerPausesAndRetainsSessionInsteadOfStopping() {
+        runBlocking {
+            settingsGateway.update { it.copy(ttsEngine = """{"engineType":"cloud_tts","engineId":"wenku8-edge","speakerId":"zh-CN-XiaoxiaoNeural"}""") }
+        }
+        ReadAloud.bookSession.adopt(ReadAloudBookSession.Snapshot(book=book,chapterIndex=5))
+        setTimerField("chapterQuota", 1)
+        service.finishChapter()
+        awaitProgressSave()
+        assertFalse(Shadows.shadowOf(service).isStoppedBySelf)
+        assertEquals(1, service.pauseCalls)
+        assertTrue(service.waitingAfterSleepChapter)
+        assertEquals(199, ReadAloud.bookSession.state.value.chapterPosition)
+        assertEquals(0, sessionStore.state.value.timerChapters)
+    }
+
     private fun assertStoppedAtChapterEnd() {
         assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
         assertFalse(BaseReadAloudService.isRun)
@@ -206,6 +224,9 @@ class ReadAloudChapterStopProgressTest {
     }
 
     class CompletionService : BaseReadAloudService() {
+        var pauseCalls = 0
+        val waitingAfterSleepChapter get() = resumeAfterSleepChapter
+        override fun pauseReadAloud(abandonFocus: Boolean) { pauseCalls++ }
         fun finishChapter() = completeCurrentChapter()
         override fun playStop() = Unit
         override fun upSpeechRate(reset: Boolean) = Unit

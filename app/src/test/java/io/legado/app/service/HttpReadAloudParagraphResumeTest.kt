@@ -5,6 +5,7 @@ import android.support.v4.media.session.MediaSessionCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.data.repository.ReadAloudVoiceRepository
@@ -56,6 +57,7 @@ class HttpReadAloudParagraphResumeTest {
     private var prepareCount = 0
     private var playCount = 0
     private lateinit var cacheDirectory: File
+    private var originalRoute = emptyList<String>()
 
     @Before
     fun setUp() {
@@ -99,6 +101,8 @@ class HttpReadAloudParagraphResumeTest {
         ReadBook.clearCurrentBook()
         setStatic("stopRequested", false)
         setStatic("pause", false)
+        originalRoute = routeFields.map { field -> readAloudField(field).get(null) as String }
+        setDefaultRoute(ReadAloudVoice.ENGINE_HTTP, "2443", "")
         ReadAloud.httpTTS = HttpTTS(id = 2443, name = "test", url = "http://localhost/unused")
         db.httpTTSDao.insert(requireNotNull(ReadAloud.httpTTS))
         service = Robolectric.buildService(HttpReadAloudService::class.java).get()
@@ -136,6 +140,7 @@ class HttpReadAloudParagraphResumeTest {
                 (invoke(service) as MediaSessionCompat).release()
             }
         }
+        routeFields.zip(originalRoute).forEach { (name,value) -> readAloudField(name).set(null,value) }
         ReadAloud.httpTTS = null
         BaseReadAloudService.requestStop()
         ReadBook.stopAutoSaveSession()
@@ -202,6 +207,46 @@ class HttpReadAloudParagraphResumeTest {
         assertEquals(1, playCount)
         assertEquals(0, prepareCount)
     }
+
+    @Test
+    fun noMultiSpeakerQueueUsesSelectedCloudVoiceInsteadOfVirtualHttpSource() {
+        setDefaultRoute(ReadAloudVoice.ENGINE_CLOUD, "wenku8-edge", "zh-CN-XiaoxiaoNeural")
+        ReadAloud.httpTTS = HttpTTS(id = Long.MIN_VALUE, name = "晓晓 · 中文女声")
+        assertTrue(service.playbackQueue.isEmpty)
+        val synthesis = currentSynthesis()
+        val voice = synthesis.javaClass.getDeclaredField("voice").apply { isAccessible=true }.get(synthesis) as ReadAloudVoice
+        assertEquals(ReadAloudVoice.ENGINE_CLOUD, voice.engineType)
+        assertEquals("wenku8-edge", voice.engineId)
+        assertEquals("zh-CN-XiaoxiaoNeural", voice.speakerId)
+        assertEquals("下一段", synthesis.javaClass.getDeclaredField("speakText").apply {isAccessible=true}.get(synthesis))
+    }
+
+    @Test
+    fun noMultiSpeakerQueueKeepsSelectedSystemFileVoice() {
+        setDefaultRoute(ReadAloudVoice.ENGINE_SYSTEM, "system.package", "system.voice")
+        val synthesis = currentSynthesis()
+        val voice = synthesis.javaClass.getDeclaredField("voice").apply {isAccessible=true}.get(synthesis) as ReadAloudVoice
+        assertEquals(ReadAloudVoice.ENGINE_SYSTEM,voice.engineType)
+        assertEquals("system.package",voice.engineId)
+        assertEquals("system.voice",voice.speakerId)
+    }
+
+    @Test
+    fun noMultiSpeakerQueueKeepsLegacyHttpSource() {
+        val synthesis = currentSynthesis()
+        val voice = synthesis.javaClass.getDeclaredField("voice").apply {isAccessible=true}.get(synthesis) as ReadAloudVoice
+        assertEquals(ReadAloudVoice.ENGINE_HTTP,voice.engineType)
+        assertEquals("2443",voice.engineId)
+    }
+
+    private val routeFields = listOf("coordinatorDefaultEngineType","coordinatorDefaultEngineId","coordinatorDefaultSpeakerId")
+    private fun readAloudField(name:String) = ReadAloud::class.java.getDeclaredField(name).apply { isAccessible=true }
+    private fun setDefaultRoute(type:String,engine:String,speaker:String) {
+        routeFields.zip(listOf(type,engine,speaker)).forEach { (name,value) -> readAloudField(name).set(null,value) }
+    }
+    private fun currentSynthesis():Any = HttpReadAloudService::class.java.getDeclaredMethod(
+        "cueSynthesisFor",Int::class.javaPrimitiveType,HttpTTS::class.java,Boolean::class.javaPrimitiveType,
+    ).apply {isAccessible=true}.invoke(service,0,ReadAloud.httpTTS,false)!!
 
     private fun pendingJob() = service.execute(context = dispatcher) { awaitCancellation() }
 

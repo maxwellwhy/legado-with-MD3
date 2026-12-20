@@ -14,6 +14,23 @@ import kotlin.reflect.full.primaryConstructor
 class ReadSettingsMappingTest {
 
     @Test
+    fun `fresh reader defaults show floating icon with fully opaque menus and preserve stored choices`() {
+        val repository = ReadSettingsRepository(SettingsRepository(), MutableStateFlow(mutablePreferencesOf()))
+        val fresh = with(repository) { mutablePreferencesOf().toReadSettings() }
+        assertEquals(6, fresh.readMenuIconItemsPerRow)
+        assertEquals(6, ReadSettings().readMenuIconItemsPerRow)
+        assertTrue(fresh.showMenuIcon)
+        assertEquals(100, fresh.menuAlpha)
+        assertEquals(100, fresh.readMenuBlurAlpha)
+        assertTrue(ReadSettings().showMenuIcon)
+        val stored = mapOf(PreferKey.showMenuIcon to false, PreferKey.menuAlpha to 72, PreferKey.readMenuBlurAlpha to 65).toTestPreferences()
+        val restored = with(repository) { stored.toReadSettings() }
+        assertFalse(restored.showMenuIcon)
+        assertEquals(72, restored.menuAlpha)
+        assertEquals(65, restored.readMenuBlurAlpha)
+    }
+
+    @Test
     fun `旧亮度键仍可读取但只写入独立键`() {
         val repository = ReadSettingsRepository(
             settingsRepository = SettingsRepository(),
@@ -115,12 +132,12 @@ class ReadSettingsMappingTest {
         assertFalse(settings.readMenuIconShowText)
         assertTrue(settings.readMenuFloatingBottomBar)
         assertEquals(ReadMenuBlurStyle.Solid, settings.readMenuTopBarBlurStyle)
-        assertEquals(85, settings.readMenuBlurAlpha)
+        assertEquals(100, settings.readMenuBlurAlpha)
         assertEquals(1, settings.readMenuBorderWidth)
         assertEquals(3, settings.titleBarIconPosition)
         assertFalse(settings.showTitleBarIcons)
         assertFalse(settings.readMenuFloatingIconLiquidGlass)
-        assertFalse(settings.showMenuIcon)
+        assertTrue(settings.showMenuIcon)
         assertFalse(settings.titleBarCompact)
         assertEquals(10, settings.preDownloadNum)
         assertEquals(0, settings.preDownloadNumPrev)

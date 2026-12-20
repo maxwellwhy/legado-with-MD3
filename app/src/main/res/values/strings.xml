@@ -2,7 +2,7 @@
 <resources>
     <string name="oxygen_ui_engine" translatable="false">OxygenX</string>
     <!--App-->
-    <string name="app_name">Legado</string>
+    <string name="app_name">AzukiReader</string>
     <string name="app_name_a">Legado·A</string>
     <string name="receiving_shared_label">Legado·search</string>
     <string name="tip_perm_request_storage">Legado needs storage access to find and read books. Please go "App Settings" to allow "Storage Permission".</string>
@@ -177,9 +177,6 @@
     <string name="offline_cache_t">Offline cache</string>
     <string name="offline_cache_s">Cache the selected chapter(s) to Storage</string>
     <string name="change_origin">Change Origin</string>
-    <string name="about_description">
-        \u3000\u3000 This is an open source reading software newly developed by Kotlin, welcome to join us.
-    </string>
     <string name="app_share_description">
         Legado (YueDu 3.0) download link：\n https://github.com/gedoor/legado/releases
     </string>
@@ -364,7 +361,7 @@
     <string name="import_replace_rule">Import replace rules</string>
     <string name="import_replace_rule_on_line">Import online rules</string>
     <string name="check_update_interval">Check interval for updates</string>
-    <string name="bookshelf_px_0">By recent list</string>
+    <string name="bookshelf_px_0">By last opened</string>
     <string name="bookshelf_px_1">By update time</string>
     <string name="bookshelf_px_2">By book title</string>
     <string name="bookshelf_px_3">By sort manually</string>
@@ -4071,6 +4068,18 @@
     <string name="a11y_open_playback_named">Open player for %1$s</string>
     <string name="a11y_reorder_position">Position %1$d of %2$d</string>
     <string name="hyper_os4_components">HyperOS 4 components</string>
+    <string name="wenku8_show_archive_shelf">显示立体书架分栏</string>
+    <string name="wenku8_catalogue">书籍列表</string>
+    <string name="wenku8_catalogue_sort">列表排序</string>
+    <string name="wenku8_edit_layout">编辑模式布局</string>
+    <string name="reading_data_description">阅读数据 · 时长与最后阅读章节</string>
+    <string name="reading_data_import">导入阅读数据</string>
+    <string name="reading_data_export">导出阅读数据</string>
+    <string name="reading_data_busy">正在处理阅读数据…</string>
+    <string name="reading_data_imported">阅读数据已合并，重复记录已跳过</string>
+    <string name="reading_data_exported">阅读数据已导出</string>
+    <string name="reading_data_import_failed">导入失败：请检查文件格式、版本或读取权限，原有数据已保留</string>
+    <string name="reading_data_export_failed">导出失败：请检查目标文件的写入权限或剩余空间</string>
     <string name="hyper_os4_components_summary">Use the glass top app bar, tabs and dropdowns in the Miuix theme. Requires Android 13 and system blur.</string>
     <!-- 书架折叠收纳（同系列多卷） -->
     <string name="bookshelf_series_count">%1$d volumes</string>

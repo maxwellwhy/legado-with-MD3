@@ -65,7 +65,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'legado'
+rootProject.name = 'AzukiReader'
 
 // Build the pinned Miuix snapshot without GitHub Packages credentials.
 if (!file('modules/miuix/settings.gradle.kts').isFile()) {

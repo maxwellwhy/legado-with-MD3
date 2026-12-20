@@ -77,6 +77,14 @@ class ReadStyleThemeTransferTest {
     }
 
     @Test
+    fun bundledDefaultFontIsIncludedInExportedStyles() {
+        val files = unzip(gateway.exportStyleAt(5)!!)
+        val config = GSON.fromJsonObject<ReadBookConfig.Config>(files.getValue(ReadBookConfig.configFileName).decodeToString()).getOrThrow()
+        assertEquals("fz_jingkai.ttf", config.textFont)
+        assertArrayEquals(RuntimeEnvironment.getApplication().assets.open("font/fz_jingkai.ttf").use { it.readBytes() }, files.getValue(config.textFont))
+    }
+
+    @Test
     fun importingSameNameAsNewKeepsTheExistingThemesRules() {
         val old = rule("old", "A", "old pattern")
         rules.save("A", listOf(old))

@@ -8,6 +8,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppShellSettingsMappingTest {
+    @Test
+    fun `discover and subscriptions default hidden and explicit choices still roundtrip`() {
+        val defaults = emptyMap<String, Any?>().toTestPreferences().toAppShellSettings()
+        assertEquals(false, defaults.predictiveBackEnabled)
+        assertEquals(false, AppShellSettings().predictiveBackEnabled)
+        assertEquals(false, defaults.showDiscovery)
+        assertEquals(false, defaults.showRss)
+        val explicit = AppShellSettings(showDiscovery = true, showRss = true)
+            .toPrefMap().toTestPreferences().toAppShellSettings()
+        assertEquals(true, explicit.showDiscovery)
+        assertEquals(true, explicit.showRss)
+    }
+
 
     @Test
     fun `主题风格保留原始字符串以兼容旧配置和后续版本`() {
@@ -188,6 +201,8 @@ private fun appShellMappingSamples(): List<AppShellSettings> {
         navIconExplore = "icon-explore",
         navIconRss = "icon-rss",
         navIconMy = "icon-my",
+        navIconBookmarks = "icon-bookmarks",
+        navIconBookmarksSelected = "icon-bookmarks-selected",
         navIconHomeSelected = "icon-home-selected",
         navIconBookshelfSelected = "icon-bookshelf-selected",
         navIconExploreSelected = "icon-explore-selected",
@@ -202,7 +217,7 @@ private fun appShellMappingSamples(): List<AppShellSettings> {
         base.copy(showRss = false),
         base.copy(showStatusBar = false),
         base.copy(swipeAnimation = false),
-        base.copy(predictiveBackEnabled = false),
+        base.copy(predictiveBackEnabled = true),
         base.copy(readerSharedElementEnabled = false),
         base.copy(showBottomView = false),
         base.copy(usePagerTopBar = true),
@@ -240,6 +255,8 @@ private fun AppShellSettings.expectedPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.navIconBookshelf to navIconBookshelf,
     PreferKey.navIconExplore to navIconExplore,
     PreferKey.navIconRss to navIconRss,
+    PreferKey.navIconBookmarks to navIconBookmarks,
+    PreferKey.navIconBookmarksSelected to navIconBookmarksSelected,
     PreferKey.navIconMy to navIconMy,
     PreferKey.navIconHomeSelected to navIconHomeSelected,
     PreferKey.navIconBookshelfSelected to navIconBookshelfSelected,

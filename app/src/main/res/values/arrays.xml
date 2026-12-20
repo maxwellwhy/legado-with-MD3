@@ -31,7 +31,8 @@
 		<item>Tab</item>
 		<item>Hide Tab</item>
 		<item>Folder</item>
-	</string-array>
+	    <item>@string/wenku8_drawer_layout</item>
+    </string-array>
 
 	<string-array name="book_sort">
 		<item>@string/text_default</item>
@@ -85,7 +86,8 @@
 		<item>Band</item>
 		<item>Custom</item>
 		<item>Transparent</item>
-	</string-array>
+	    <item>@string/wenku8_theme_name</item>
+    </string-array>
 
 	<string-array name="NavBarColors">
 		<item>Auto</item>

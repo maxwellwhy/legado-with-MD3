@@ -109,6 +109,7 @@ private fun readAloudMappingSamples(): List<ReadAloudSettings> {
     )
     return listOf(
         base,
+        base.copy(wenku8Speed=1.35f,wenku8Initialized=true,wenku8Cursors="{\"book\":{\"chapter\":2,\"clipMs\":1200}}"),
         base.copy(ignoreAudioFocus = true),
         base.copy(mediaButtonOnExit = false),
         base.copy(readAloudByMediaButton = true),
@@ -137,6 +138,9 @@ private fun readAloudMappingSamples(): List<ReadAloudSettings> {
 }
 
 private fun ReadAloudSettings.expectedPrefMap(): Map<String, Any?> = mapOf(
+    "wenku8_listening_speed" to wenku8Speed,
+    "wenku8_listening_initialized" to wenku8Initialized,
+    "wenku8_listening_cursors" to wenku8Cursors,
     PreferKey.ttsEngine to ttsEngine,
     PreferKey.voicePreviewText to voicePreviewText,
     PreferKey.ttsParagraphInterval to ttsParagraphInterval,

@@ -970,6 +970,19 @@ private fun readMenuBottomBarEffectiveBlurMode(
     }
 }
 
+private fun readMenuBottomBarLiquidGlassEnabled(
+    backdrop: Backdrop?,
+    menuConfig: ReadMenuConfig,
+    isFloating: Boolean,
+): Boolean {
+    return isFloating &&
+            readMenuBottomBarEffectiveBlurMode(
+                menuConfig,
+                isFloating
+            ) == ReadMenuBlurMode.LiquidGlass &&
+            readerMenuLiquidGlassAvailable(backdrop)
+}
+
 private fun readMenuBottomBarHazeEnabled(
     hazeState: HazeState?,
     menuConfig: ReadMenuConfig,

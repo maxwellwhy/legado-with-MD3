@@ -83,6 +83,7 @@ internal fun Modifier.readMenuLiquidGlass(
 
 @Composable
 internal fun readMenuTintColor(menuConfig: ReadMenuConfig): Color? {
+    if (LegadoTheme.isWenku8) return LegadoTheme.colorScheme.surface
     return menuConfig.readMenuBlurColorNight
         .takeIf { it != 0 && ReadStyleResolver.isNightTheme() }
         ?.let(::Color)
@@ -106,6 +107,7 @@ internal fun readMenuBorderColor(menuConfig: ReadMenuConfig): Int {
 
 @Composable
 internal fun readMenuTextColor(menuConfig: ReadMenuConfig): Color {
+    if (LegadoTheme.isWenku8) return LegadoTheme.colorScheme.onSurface
     return Color(
         if (ReadStyleResolver.isNightTheme()) {
             menuConfig.readMenuTextColorNight

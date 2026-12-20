@@ -3,7 +3,6 @@ package io.legado.app.ui.book.read
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -13,9 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -100,7 +97,6 @@ import io.legado.app.ui.widget.components.reader.ReaderMenuTintStyle
 import io.legado.app.ui.widget.components.reader.ReaderMenuVisualState
 import io.legado.app.ui.widget.components.reader.readerMenuHazeEffect
 import io.legado.app.ui.widget.components.reader.readerMenuLiquidGlassAvailable
-import io.legado.app.ui.widget.components.reader.readerMenuSurfaceBrush
 import io.legado.app.ui.widget.components.settingItem.LocalSliderDragState
 import io.legado.app.ui.widget.components.settingItem.SliderDragState
 import io.legado.app.ui.widget.components.text.AppText
@@ -227,7 +223,7 @@ private fun ReadBookMenuBarContent(
         val brightnessMode = state.menuConfig.showBrightnessView
         val brightnessVwPos = state.menuConfig.brightnessVwPos
         val brightnessIsLeft = brightnessVwPos == "0"
-        val brightnessShape = RoundedCornerShape(40.dp)
+        val brightnessShape = RoundedCornerShape(if (LegadoTheme.isWenku8) 20.dp else 40.dp)
         val useBrightnessHaze = readMenuBottomBarHazeEnabled(
             hazeState = hazeState,
             menuConfig = state.menuConfig,
@@ -453,7 +449,7 @@ private fun ReadBookMenuSurface(
         if (expanded && !isFloating) 0.dp else floatingHorizontalMargin
     val mainBottomMargin =
         if (expanded && !isFloating) 0.dp else floatingBottomMargin
-    val mainCorner = state.menuConfig.readMenuBottomCornerRadius.dp
+    val mainCorner = if (LegadoTheme.isWenku8) 12.dp else state.menuConfig.readMenuBottomCornerRadius.dp
     val mainWidth = (screenWidth - mainHorizontalMargin * 2).coerceAtLeast(0.dp)
     val surfaceWidth = if (expanded) {
         if (isFloating && !dialogLikeRoute) mainWidth
@@ -465,8 +461,8 @@ private fun ReadBookMenuSurface(
         targetValue = if (expanded && !isFloating) 24.dp else 0.dp,
         label = "ReadBookMenuCorner",
     )
-    val corner = lerp(bottomTopCorner, 28.dp, morphProgress)
-    val bottomCorner = lerp(0.dp, 28.dp, morphProgress)
+    val corner = if (LegadoTheme.isWenku8) 12.dp else lerp(bottomTopCorner, 28.dp, morphProgress)
+    val bottomCorner = if (LegadoTheme.isWenku8) 12.dp else lerp(0.dp, 28.dp, morphProgress)
     val surfaceShape = if (expanded) {
         if (isFloating && !dialogLikeRoute) {
             RoundedCornerShape(mainCorner)
@@ -487,17 +483,20 @@ private fun ReadBookMenuSurface(
     val bottomBarBorderWidth = state.menuConfig.readMenuBorderWidth
     val bottomBarBorderColor = readMenuBorderColor(state.menuConfig)
     val extendSurfaceToNavigationBar = !isFloating && !dialogLikeRoute
-    val useLiquidGlass = readMenuBottomBarLiquidGlassEnabled(
+    // The reading toolbar and every settings route must occlude the book text, including while dragging:
+    // Azuki 主题下禁用液态玻璃/雾化与拖动降透明，上游的视觉状态变量保留但强制关闭。
+    val wenku8OccludesText = LegadoTheme.isWenku8
+    val useLiquidGlass = !wenku8OccludesText && readMenuBottomBarLiquidGlassEnabled(
         backdrop = backdrop,
         menuConfig = state.menuConfig,
         isFloating = isFloating,
     )
-    val useHaze = readMenuBottomBarHazeEnabled(
+    val useHaze = !wenku8OccludesText && readMenuBottomBarHazeEnabled(
         hazeState = hazeState,
         menuConfig = state.menuConfig,
         isFloating = isFloating,
     )
-    val useBottomBarButtonGlass = readMenuBottomBarButtonLiquidGlassEnabled(
+    val useBottomBarButtonGlass = !wenku8OccludesText && readMenuBottomBarButtonLiquidGlassEnabled(
         backdrop = backdrop,
         menuConfig = state.menuConfig,
     )
@@ -517,7 +516,7 @@ private fun ReadBookMenuSurface(
         .takeIf { bottomBarVisualState.useTint }
     val isSliderDragging = LocalSliderDragState.current?.isDragging == true
     val isEInkMode = LocalAppUiConfiguration.current.isEInkTheme
-    val menuSurfaceAlpha = state.menuConfig.readMenuBlurAlpha.coerceIn(0, 100)
+    val menuSurfaceAlpha = if (wenku8OccludesText) 100 else state.menuConfig.readMenuBlurAlpha.coerceIn(0, 100)
     // 拖动时降低不透明度（≤30%），露出背后排版以便实时预览；电纸书模式下保持实心避免正文透出重叠
     val resolvedSurfaceAlpha = resolveReadMenuSurfaceAlpha(
         configuredAlpha = menuSurfaceAlpha,
@@ -531,7 +530,7 @@ private fun ReadBookMenuSurface(
     )
     val bottomBarFillAlpha by animateFloatAsState(
         targetValue = when {
-            isEInkMode -> 1f
+            isEInkMode || wenku8OccludesText -> 1f
             isSliderDragging -> resolvedSurfaceAlpha / 100f
             expanded -> (menuSurfaceAlpha / 100f).coerceAtLeast(0.85f)
             else -> menuSurfaceAlpha / 100f
@@ -572,61 +571,6 @@ private fun ReadBookMenuSurface(
                 val dialogLiftPx = ((windowSize.height - surfaceHeightPx) / 2f) * morphProgress
                 IntOffset(x = 0, y = -dialogLiftPx.roundToInt())
             }
-            .then(
-                if (useLiquidGlass) {
-                    Modifier.readMenuLiquidGlass(
-                        backdrop = backdrop,
-                        colors = colors,
-                        shape = surfaceShape,
-                        useTopBarStyle = false,
-                        useLens = useLens,
-                        menuConfig = state.menuConfig,
-                        surfaceAlphaOverride = animatedSurfaceAlpha.roundToInt(),
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (useHaze && hazeState != null) {
-                    Modifier.readMenuBottomBarHazeEffect(
-                        state = hazeState,
-                        colors = colors,
-                        shape = surfaceShape,
-                        menuConfig = state.menuConfig,
-                        visualState = bottomBarVisualState,
-                        blurRadiusDp = if (expanded) 32 else null,
-                        surfaceAlphaOverride = animatedSurfaceAlpha.roundToInt(),
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (!useLiquidGlass && !useHaze) {
-                    Modifier
-                        .clip(surfaceShape)
-                        .background(
-                            if (bottomBarVisualState.isGradient) {
-                                readerMenuSurfaceBrush(
-                                    style = ReaderMenuTintStyle.Gradient,
-                                    placement = ReaderMenuPlacement.Bottom,
-                                    color = bottomBarMenuTintColor ?: colors.background,
-                                    alpha = bottomBarFillAlpha,
-                                )
-                            } else {
-                                readerMenuSurfaceBrush(
-                                    style = ReaderMenuTintStyle.Fill,
-                                    placement = ReaderMenuPlacement.Bottom,
-                                    color = colors.background,
-                                    alpha = bottomBarFillAlpha,
-                                )
-                            }
-                        )
-                } else {
-                    Modifier
-                }
-            )
             .drawWithCache {
                 val strokeWidthPx = bottomBarBorderWidth.dp.toPx()
                 val outline = surfaceShape.createOutline(size, layoutDirection, this)
@@ -647,15 +591,13 @@ private fun ReadBookMenuSurface(
                 }
             },
         shape = surfaceShape,
-        color = Color.Transparent,
+        color = colors.background.copy(alpha = 1f),
         contentColor = colors.content
     ) {
         AnimatedContent(
             targetState = contentTarget,
             transitionSpec = {
-                (slideInVertically { it / 4 } + fadeIn())
-                    .togetherWith(slideOutVertically { -it / 4 } + fadeOut())
-                    .using(SizeTransform(clip = true))
+                fadeIn(tween(160)).togetherWith(fadeOut(tween(120))).using(null)
             },
             label = "ReadBookMenuRoute",
         ) { target ->
@@ -896,7 +838,7 @@ private fun ReadBookMenuSurface(
                         ReadBookMenuRoutePage(
                             title = stringResource(R.string.aloud_config),
                             maxHeight = maxHeight,
-                            scrollContent = true,
+                            scrollContent = !LegadoTheme.isWenku8,
                             bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
@@ -1028,19 +970,6 @@ private fun readMenuBottomBarEffectiveBlurMode(
     }
 }
 
-private fun readMenuBottomBarLiquidGlassEnabled(
-    backdrop: Backdrop?,
-    menuConfig: ReadMenuConfig,
-    isFloating: Boolean,
-): Boolean {
-    return isFloating &&
-            readMenuBottomBarEffectiveBlurMode(
-                menuConfig,
-                isFloating
-            ) == ReadMenuBlurMode.LiquidGlass &&
-            readerMenuLiquidGlassAvailable(backdrop)
-}
-
 private fun readMenuBottomBarHazeEnabled(
     hazeState: HazeState?,
     menuConfig: ReadMenuConfig,
@@ -1074,6 +1003,7 @@ private fun Modifier.readMenuBottomBarHazeEffect(
 
 @Composable
 private fun readMenuColors(readBarStyle: Int): ReadMenuColors {
+    if (LegadoTheme.isWenku8) return ReadMenuColors(LegadoTheme.colorScheme.surface, LegadoTheme.colorScheme.onSurface)
     val themeBackground = LegadoTheme.colorScheme.surfaceContainerHigh
     val themeContent = LegadoTheme.colorScheme.onSurface
     return when (readBarStyle) {

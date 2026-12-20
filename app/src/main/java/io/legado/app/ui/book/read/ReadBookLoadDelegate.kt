@@ -111,11 +111,7 @@ class ReadBookLoadDelegate(
         book
     }
 
-    /**
-     * 开书流程。这里不写 `books` 行：`saveRead()` 会更新书架查询的投影列兼排序键
-     * `durChapterTime`，开页时再落一次会让整个书架重组。进度另有两处落库——翻页走
-     * `ReadBook.saveRead(pageChanged)`，离开页面走 `ReadBookViewModel.handleOnPause`。
-     */
+    /** 开书立即刷新最近阅读排序；独立更新时刻，避免回写旧章节和正文进度。 */
     fun initData(
         request: ReadBookInitRequest,
         initialBook: Book? = null,
@@ -159,7 +155,12 @@ class ReadBookLoadDelegate(
                     return@suspendSection
                 }
                 when {
-                    book != null -> initBook(book)
+                    book != null -> {
+                        val openedAt = System.currentTimeMillis()
+                        bookRepository.markBookOpened(book.bookUrl, openedAt)
+                        book.durChapterTime = openedAt
+                        initBook(book)
+                    }
                     else -> {
                         ReadBook.upMsg(context.getString(R.string.no_book))
                         AppLog.put("未找到书籍\nbookUrl:$bookUrl")

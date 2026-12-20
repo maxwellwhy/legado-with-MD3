@@ -122,6 +122,12 @@ import java.util.concurrent.ConcurrentHashMap
 class HttpReadAloudService : BaseReadAloudService(),
     Player.Listener {
     override val useSpeechPlaybackQueue: Boolean = true
+    private var wenku8ResumeMs: Long? = null
+    private var wenku8ResumeHash: String? = null
+    private var wenku8CacheTrimAt = 0L
+    private val wenku8FailedSegments = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private var wenku8ConsecutiveFailures = 0
+    private val wenku8DecoderRetries = mutableSetOf<String>()
 
     protected override val currentSpeechRate: Float
         get() = synthesisSpeed(ReadAloud.httpTTS) * globalPlaybackSpeed
@@ -141,7 +147,7 @@ class HttpReadAloudService : BaseReadAloudService(),
      * 8.0×；这里先按同一上限收敛，保证进度估算与 UI 显示的倍率一致。
      */
     private val globalPlaybackSpeed: Float
-        get() = ((speechRatePlay + 5) / 10f).coerceAtMost(PlaybackSpeedLimits.EXOPLAYER_MAX)
+        get() = if (ReadAloud.isWenku8Online) readAloudSettings.wenku8Speed.coerceIn(.5f, 3f) else ((speechRatePlay + 5) / 10f).coerceAtMost(PlaybackSpeedLimits.EXOPLAYER_MAX)
 
     /**
      * 源级合成语速倍率, 仅当源接口支持语速参数 ({{speakSpeed}}) 时影响返回的音频。
@@ -411,6 +417,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun play() {
+        if (ReadAloud.isWenku8Online) sessionStore.updateTransport(preparing = true)
         playbackGeneration++
         pageChanged = false
         exoPlayer.stop()
@@ -437,7 +444,7 @@ class HttpReadAloudService : BaseReadAloudService(),
      * 否则两条路算出的缓存文件名不是同一个。
      */
     private fun useStreamPlayback(): Boolean =
-        readAloudSettings.streamReadAloudAudio && !hasFileSynthesisCue()
+        !ReadAloud.isWenku8Online && readAloudSettings.streamReadAloudAudio && !hasFileSynthesisCue()
 
     /**
      * 段落间隔到点后的续播：只把「现在该播的这一格」交给播放器，不重建本章的合成任务。
@@ -845,6 +852,11 @@ class HttpReadAloudService : BaseReadAloudService(),
     private var lastAudioDownloadNotifyMs = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == IntentAction.play) {
+            resumeAfterSleepChapter = false
+            wenku8ResumeHash = intent.getStringExtra("wenku8ClipTextHash")
+            wenku8ResumeMs = if (intent.hasExtra("wenku8ClipPositionMs")) intent.getLongExtra("wenku8ClipPositionMs",0) else null
+        }
         when (intent?.action) {
             IntentAction.downloadReadAloudAudio -> startAudioDownload(
                 intent.getStringExtra("bookUrl").orEmpty(),
@@ -858,6 +870,17 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     private fun updateNextPos(naturalCompletion: Boolean = false) {
+        val generation = playbackGeneration
+        advanceNextPosition(naturalCompletion)
+        var remaining = contentList.size
+        while (generation == playbackGeneration && nowSpeak in wenku8FailedSegments && remaining-- > 0) {
+            val last = nowSpeak == contentList.lastIndex
+            advanceNextPosition(naturalCompletion)
+            if (last) break
+        }
+    }
+
+    private fun advanceNextPosition(naturalCompletion: Boolean = false) {
         if (!playbackQueue.isEmpty) {
             val current = playbackCursor ?: ReadAloudPlaybackCursor(nowSpeak, paragraphStartPos)
             playbackQueue.next(current)?.let(::moveToPlaybackCursor) ?: if (naturalCompletion) {
@@ -900,6 +923,8 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     private fun downloadAndPlayAudios() {
+        wenku8FailedSegments.clear()
+        wenku8ConsecutiveFailures = 0
         exoPlayer.clearMediaItems()
         downloadTask?.cancel()
         preDownloadJob?.cancel()
@@ -913,6 +938,12 @@ class HttpReadAloudService : BaseReadAloudService(),
                 contentList.forEachIndexed { index, _ ->
                     ensureActive()
                     if (index < nowSpeak) return@forEachIndexed
+                    // Match Wenku8's bounded next-segment prefetch instead of synthesizing a whole book ahead.
+                    if (ReadAloud.isWenku8Online) while (index > nowSpeak + 1 || pause) {
+                        delay(100)
+                        ensureActive()
+                        if (generation != playbackGeneration) return@execute
+                    }
                     val synthesis = cueSynthesisFor(index, httpTts, stream = false)
                         ?: return@forEachIndexed
                     val downloaded = downloadedSpeechItem(bookUrl, synthesis)
@@ -983,6 +1014,19 @@ class HttpReadAloudService : BaseReadAloudService(),
                             }
                         }.onFailure {
                             if (it is CancellationException) throw it
+                            if (ReadAloud.isWenku8Online && it is io.legado.app.help.readaloud.playback.Wenku8SpeechFailure) {
+                                wenku8ConsecutiveFailures++
+                                if (wenku8ConsecutiveFailures < 3) {
+                                    wenku8FailedSegments.add(index)
+                                    withContext(Main) {
+                                        if (generation == playbackGeneration) {
+                                            sessionStore.recordSkippedSegment()
+                                            if (index == nowSpeak) updateNextPos(naturalCompletion = true)
+                                        }
+                                    }
+                                    return@forEachIndexed
+                                }
+                            }
                             withContext(Main) { failSynthesis(generation, it) }
                             return@execute
                         }
@@ -991,6 +1035,16 @@ class HttpReadAloudService : BaseReadAloudService(),
                     }
                     if (downloaded == null && speakText.isNotEmpty() && hasSpeakFile(fileName)) {
                         writeTextIndexEntry(fileName, speakText)
+                    }
+                    if (ReadAloud.isWenku8Online) {
+                        wenku8ConsecutiveFailures = 0
+                        val now = System.currentTimeMillis()
+                        if (now - wenku8CacheTrimAt >= 15_000) {
+                            wenku8CacheTrimAt = now
+                            io.legado.app.help.readaloud.playback.trimWenku8AudioCache(
+                                File(ttsFolderPath), MD5Utils.md5Encode16(readerReadAloudChapter?.title.orEmpty()) + "_", now = now,
+                            )
+                        }
                     }
                     val mediaItem = downloaded ?: MediaItem.Builder()
                         .setUri(Uri.fromFile(speakFileForPlay(fileName))).setTag(synthesis.position).build()
@@ -1081,6 +1135,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             semanticContent = input.source.semanticContent,
             pageStarts = prepared.pagination?.pageStarts.orEmpty(),
             contentSplitMode = contentSplitMode,
+            wenku8Segments = ReadAloud.isWenku8Online,
         )
         val splitPolicy = contentSplitPolicy(contentSplitMode)
         val plan = buildSpeechPlan(
@@ -1514,6 +1569,12 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     private fun failSynthesis(generation: Long, error: Throwable, retryOffset: Int? = null) {
         if (generation != playbackGeneration || !isRun) return
+        if (ReadAloud.isWenku8Online) sessionStore.updateTransport(error = when (error) {
+            is io.legado.app.help.readaloud.playback.Wenku8TransportFailure,
+            is io.legado.app.help.readaloud.playback.Wenku8SpeechFailure -> error.message
+            is javax.net.ssl.SSLException -> "语音服务器的安全连接未建立，请检查设备时间或网络"
+            else -> "语音准备失败，请检查网络后重试，或跳过当前语段、更换音色"
+        })
         // 调用方在主线程同步提交失败，再清掉已排队的音频。继续时从保留位置重建整章剩余队列。
         AppLog.put("朗读音频失败，已暂停；继续朗读将重试当前句", error, true)
         pauseReadAloud()
@@ -1780,7 +1841,18 @@ class HttpReadAloudService : BaseReadAloudService(),
         default: HttpTTS,
         engineIds: Set<String>? = null,
     ): ReadAloudVoice {
+        val defaultRoute = coordinatorDefaultRoute(default, engineIds)
+        // With multi-speaker disabled there is no cue. The HttpTTS instance can be only a
+        // cloud-service seed: never turn it into a real HTTP source or lose the selected voice.
         val cue = queue.cues.getOrNull(index)
+            ?: return ReadAloudVoice(
+                id = if (defaultRoute.engineType == ReadAloudVoice.ENGINE_HTTP) "runtime-http:${defaultRoute.engineId}"
+                    else "runtime-default:${defaultRoute.engineType}:${defaultRoute.engineId}:${defaultRoute.speakerId}",
+                engineType = defaultRoute.engineType,
+                engineId = defaultRoute.engineId,
+                speakerId = defaultRoute.speakerId,
+                displayName = default.name,
+            )
         return SpeechVoiceRouter.route(
             cue = cue,
             isExecutable = { voice ->
@@ -1792,7 +1864,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                 ReadAloudVoice.ENGINE_SYSTEM,
                 ReadAloudVoice.ENGINE_CLOUD,
             ),
-            defaultRoute = coordinatorDefaultRoute(default, engineIds),
+            defaultRoute = defaultRoute,
         ).voice!!
     }
 
@@ -1891,7 +1963,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         val part = createSpeakPartFile(fileName)
         return try {
             val synthesized = runCatching { synthesize(part) }.getOrElse {
-                if (it is CancellationException) throw it
+                if (it is CancellationException || ReadAloud.isWenku8Online || it is io.legado.app.help.readaloud.playback.Wenku8SpeechFailure) throw it
                 false
             }
             currentCoroutineContext().ensureActive()
@@ -1982,6 +2054,12 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun resumeReadAloud() {
+        if (resumeAfterSleepChapter) {
+            resumeAfterSleepChapter = false
+            super.resumeReadAloud()
+            nextChapter()
+            return
+        }
         if (resumeAfterPreparation()) return
         if (synthesisNeedsRestart) {
             play()
@@ -2018,6 +2096,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             while (isActive && !pause && nowSpeak == index && exoPlayer.currentMediaItemIndex == mediaIndex) {
                 // 媒体时间会随语速变化，缓冲时则停住。按实际播放头更新进度。
                 if (exoPlayer.isPlaying) {
+                    if (ReadAloud.isWenku8Online) sessionStore.updateTransport(exoPlayer.currentPosition, exoPlayer.duration)
                     val offset = position.storedOffset(exoPlayer.currentPosition, exoPlayer.duration)
                     if (offset > lastOffset) {
                         val chapterPosition = chapterStart + offset
@@ -2027,7 +2106,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         lastOffset = offset
                     }
                 }
-                delay(40)
+                delay(if (ReadAloud.isWenku8Online) 200 else 40)
             }
         }
     }
@@ -2049,10 +2128,19 @@ class HttpReadAloudService : BaseReadAloudService(),
             }
 
             Player.STATE_BUFFERING -> {
+                if (ReadAloud.isWenku8Online) sessionStore.updateTransport(preparing = true)
                 // 缓冲中
             }
 
             Player.STATE_READY -> {
+                wenku8ResumeMs?.let { position ->
+                    wenku8ResumeMs = null
+                    val text = contentList.getOrNull(nowSpeak).orEmpty()
+                    val hash = java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+                    if (ReadAloud.isWenku8Online && wenku8ResumeHash == hash && exoPlayer.duration > 0) exoPlayer.seekTo(position.coerceIn(0,exoPlayer.duration-1))
+                    wenku8ResumeHash = null
+                }
+                if (ReadAloud.isWenku8Online) sessionStore.updateTransport(exoPlayer.currentPosition, exoPlayer.duration)
                 // 准备好
                 // 会话号是 Media3 在播放线程异步生成的：切条时可能还是 0，效果会静默丢掉，
                 // 开播这一刻一定有了，所以在这里补挂一次（VoiceEffectAudio 记着当前预设）
@@ -2133,6 +2221,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         val mediaItem = exoPlayer.currentMediaItem ?: return
         AppLog.put("朗读错误\n${contentList.getOrNull(nowSpeak).orEmpty()}", error)
         deleteCachedSpeakFile(mediaItem)
+        if (ReadAloud.isWenku8Online && wenku8DecoderRetries.add(mediaItem.localConfiguration?.uri.toString())) {
+            paragraphStartPos = 0
+            play()
+            return
+        }
         playErrorNo++
         if (playErrorNo >= 5) {
             toastOnUi("朗读连续5次错误, 最后一次错误代码(${error.localizedMessage})")

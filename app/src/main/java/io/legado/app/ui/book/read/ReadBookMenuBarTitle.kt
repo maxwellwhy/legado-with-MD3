@@ -122,7 +122,7 @@ internal fun MenuTitleBar(
     val labelStyle = LegadoTheme.typography.labelSmallEmphasized.copy(
         shadow = menuTextShadow
     )
-    val useTitleCapsule = state.menuConfig.readMenuTopBarTitleCapsule
+    val useTitleCapsule = !LegadoTheme.isWenku8 && state.menuConfig.readMenuTopBarTitleCapsule
 
     Column(
         modifier = Modifier
@@ -242,6 +242,13 @@ internal fun MenuTitleBar(
             )
         }
 
+        if (LegadoTheme.isWenku8) {
+            AppText(stringResource(R.string.wenku8_reading_archive),
+                style = LegadoTheme.typography.labelSmall,
+                color = LegadoTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 22.dp), thickness = .5.dp)
+        }
         // Book name on its own line (mode "1") — hidden when capsule is active
         if (titleBarMode == "1" && !useTitleCapsule) {
             AppText(

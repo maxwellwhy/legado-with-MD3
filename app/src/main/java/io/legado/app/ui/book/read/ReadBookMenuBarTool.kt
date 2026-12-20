@@ -508,4 +508,6 @@ internal fun loadToolButtons(
             )
         }
         .toList()
+        // Keep settings on the first page even with a one-slot toolbar; preserve all other ordering.
+        .sortedBy { if (it.id == "setting") 0 else 1 }
 }

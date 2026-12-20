@@ -440,6 +440,10 @@ data class ReadBookUiState(
     val menuVisible: Boolean
         get() = menuState.visible
 
+    val interactiveOverlayVisible: Boolean
+        get() = menuVisible || menuHiddenBySheet || sheetStack.isNotEmpty() || activeDialog != null ||
+            isShowingSearchResult && searchMenuVisible
+
     /** 朗读设置卡片是否打开；经典控制面板与听书播放界面共用同一份设置内容。 */
     val isReadAloudConfigOpen: Boolean
         get() = findSheet<ReadBookSheet.ReadAloudConfig>() != null
@@ -495,14 +499,14 @@ data class ReadMenuConfig(
     val showTitleBarIcons: Boolean = false,
     val readMenuFloatingBottomBar: Boolean = true,
     val readMenuBottomCornerRadius: Int = 32,
-    val readMenuIconItemsPerRow: Int = 5,
+    val readMenuIconItemsPerRow: Int = 6,
     val readMenuIconRowCount: Int = 1,
     val readMenuBorderWidth: Int = 1,
     val readMenuBorderColor: Int = 0,
     val readMenuBorderColorNight: Int = 0,
     val readMenuTextColor: Int = 0,
     val readMenuTextColorNight: Int = 0,
-    val readMenuBlurAlpha: Int = 85,
+    val readMenuBlurAlpha: Int = 100,
     val readMenuBlurColor: Int = 0,
     val readMenuBlurColorNight: Int = 0,
     val readMenuPaletteStyle: String = "",
@@ -535,7 +539,7 @@ data class ReadMenuConfig(
     val brightnessVwPos: String = "1",
     val readBrightness: Int = 100,
     val brightnessAuto: Boolean = true,
-    val showMenuIcon: Boolean = false,
+    val showMenuIcon: Boolean = true,
     val titleBarCompact: Boolean = false,
 )
 
@@ -706,6 +710,8 @@ sealed interface ReadBookIntent {
 
     /** 下滑手势：本页无书签则直接存，有则取消。 */
     data object ToggleBookmark : ReadBookIntent
+    data class SaveBookmarkExcerpt(val start: Int, val end: Int, val note: String) : ReadBookIntent
+    data class EditSavedBookmark(val id: Long) : ReadBookIntent
     data class SaveBookmark(val bookmark: io.legado.app.data.entities.Bookmark) : ReadBookIntent
     data class DeleteBookmark(val bookmark: io.legado.app.data.entities.Bookmark) : ReadBookIntent
 
@@ -743,6 +749,7 @@ sealed interface ReadBookIntent {
     data class OpenSourceEditByUrl(val sourceUrl: String) : ReadBookIntent
     data object OpenBookInfo : ReadBookIntent
     data object OpenBookInfoDirect : ReadBookIntent
+    data object OpenBookmarks : ReadBookIntent
     data object OpenChapterList : ReadBookIntent
     data object OpenChapterUrl : ReadBookIntent
     data class SourceCustomButton(val longClick: Boolean) : ReadBookIntent
@@ -1237,7 +1244,7 @@ sealed interface ReadBookEffect {
     data class ShowLogin(val sourceUrl: String) : ReadBookEffect
     data class OpenSourceEdit(val sourceUrl: String) : ReadBookEffect
     data class OpenBookInfo(val name: String, val author: String, val bookUrl: String) : ReadBookEffect
-    data class OpenChapterList(val bookUrl: String) : ReadBookEffect
+    data class OpenChapterList(val bookUrl: String, val initialPage: Int = 0) : ReadBookEffect
     data class OpenWebView(
         val title: String,
         val url: String,
@@ -1397,7 +1404,9 @@ sealed interface ReadBookSheet {
     data class Bookmark(
         val bookmark: io.legado.app.data.entities.Bookmark,
         val editPos: Int = -1,
+        val isNew: Boolean = false,
     ) : ReadBookSheet
+    data class BookmarkExcerpt(val selection: io.legado.app.feature.reader.bookmarks.ReaderExcerptSelection) : ReadBookSheet
 
     data class Photo(
         val src: String,

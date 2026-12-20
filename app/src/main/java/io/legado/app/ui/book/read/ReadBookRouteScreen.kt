@@ -383,7 +383,7 @@ fun ReadBookRouteScreen(
                                 currentOpenSourceEdit(effect.sourceUrl)
                             }
                             is ReadBookEffect.OpenChapterList -> {
-                                onOpenToc(effect.bookUrl, 0)
+                                onOpenToc(effect.bookUrl, effect.initialPage)
                             }
                             is ReadBookEffect.OpenBookInfo -> {
                                 currentOpenBookInfo(effect.name, effect.author, effect.bookUrl)
@@ -667,8 +667,8 @@ fun ReadBookRouteScreen(
         remember(displayConfiguration) { platformCapabilities.displayCornerRadiusPx }
     // 控制器自己发起的关闭（菜单里的「退出阅读」等）复用同一条退栈路径。
     SideEffect { controller.onClose = requestClose }
-    // 阅读页是普通 nav3 目的地：转场是 `readerEntryMetadata` 的 600ms 交叉淡入淡出，
-    // 封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，从封面那一格长到满屏。
+    // 阅读页是普通 nav3 目的地：转场是 `readerEntryMetadata` 的 200ms 单层淡入淡出，
+    // Wenku8 不再叠加封面到正文的全屏裁剪变形，避免两套转场时钟相互干扰。
     Box(
         Modifier
             .fillMaxSize()
@@ -773,6 +773,8 @@ fun ReadBookRouteScreen(
                 onDismissSelectionMenu = controller::dismissTextActionMenu,
                 onTurnToSelectionPage = { controller.completeComposePageTurn(PageDirection.NEXT, it) },
                 onElementClick = controller::onComposeReaderElementClick,
+                listeningDoubleTapEnabled = controller::isListeningDoubleTapEnabled,
+                onTextDoubleTap = controller::onListeningTextDoubleTap,
                 onElementLongPress = controller::onComposeReaderElementLongPress,
                 selectionEnabled = readPreferences.selectText,
                 selectionHapticsEnabled = readPreferences.selectVibrator,

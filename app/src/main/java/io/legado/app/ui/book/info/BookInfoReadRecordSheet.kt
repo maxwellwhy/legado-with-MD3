@@ -24,8 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.data.entities.readRecord.activeReadTime
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.entities.readRecord.ReadRecordTimelineDay
+import io.legado.app.ui.book.readRecord.ReadRecordProgressLabels
+import io.legado.app.ui.book.readRecord.ReadRecordProgressUi
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.EmptyMessage
 import io.legado.app.ui.widget.components.card.GlassCard
@@ -43,6 +46,7 @@ fun BookReadRecordSheet(
     totalReadTime: Long,
     timelineDays: List<ReadRecordTimelineDay>,
     onDismissRequest: () -> Unit,
+    progress: ReadRecordProgressUi? = null,
 ) {
     AppModalBottomSheet(
         show = show,
@@ -76,6 +80,7 @@ fun BookReadRecordSheet(
                         style = LegadoTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
+                    ReadRecordProgressLabels(progress)
                 }
             }
         }
@@ -118,7 +123,7 @@ fun BookReadRecordSheet(
 private fun TimelineSessionRow(session: ReadRecordSession) {
     val lineColor = LegadoTheme.colorScheme.surfaceContainerHigh
     val nodeColor = LegadoTheme.colorScheme.primary
-    val duration = (session.endTime - session.startTime).coerceAtLeast(0L)
+    val duration = (session.activeReadTime).coerceAtLeast(0L)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -155,9 +160,9 @@ private fun TimelineSessionRow(session: ReadRecordSession) {
                 color = LegadoTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (session.words > 0) {
+        if (session.words >= 0) {
             TextCard(
-                text = "第${session.words}章",
+                text = "第${session.words + 1}章",
                 textStyle = LegadoTheme.typography.labelSmall,
                 backgroundColor = LegadoTheme.colorScheme.secondaryContainer,
                 contentColor = LegadoTheme.colorScheme.onSecondaryContainer,

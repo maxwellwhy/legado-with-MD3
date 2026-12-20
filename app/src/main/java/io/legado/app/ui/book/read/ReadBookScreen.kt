@@ -824,6 +824,18 @@ private fun ReadBookSheetContent(
             onDismiss = { onIntent(ReadBookIntent.DismissSheetIfTop(sheet)) },
             onSave = { onIntent(ReadBookIntent.SaveBookmark(it)) },
             onDelete = { onIntent(ReadBookIntent.DeleteBookmark(it)) },
+            allowDelete = !sheet.isNew,
+        )
+    }
+
+    val excerptSheet = state.findSheet<ReadBookSheet.BookmarkExcerpt>()
+    excerptSheet?.let { sheet ->
+        io.legado.app.feature.reader.bookmarks.ReaderExcerptSheet(
+            show = sheetsVisible && state.activeSheet == sheet,
+            selection = sheet.selection,
+            onDismiss = dismissSheet(sheet),
+            onSave = { start, end, note -> onIntent(ReadBookIntent.SaveBookmarkExcerpt(start, end, note)) },
+            onEditSaved = { onIntent(ReadBookIntent.EditSavedBookmark(it)) },
         )
     }
 
@@ -897,6 +909,7 @@ private fun ReadBookSheetContent(
                 }
 
                 is ReadBookSheet.Bookmark -> Unit
+                is ReadBookSheet.BookmarkExcerpt -> Unit
 
                 is ReadBookSheet.BookNavigation -> Unit
 

@@ -10,6 +10,7 @@ import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordSession
+import io.legado.app.data.entities.readRecord.recordPosition
 import io.legado.app.data.repository.HighlightRuleRepository
 import io.legado.app.data.repository.ReadRecordRepository
 import io.legado.app.domain.gateway.AppShellSettingsGateway
@@ -233,6 +234,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     private var autoSaveJob: Job? = null
 
     private var currentActiveSession: ReadRecordSession? = null
+    private val readSessionJournal = io.legado.app.model.readingdata.ReadSessionJournal {
+        readRecordRepository.saveReadSession(it)
+    }
 
     private val wholeBookPageCoordinator = WholeBookPageCoordinator(
         scope = this,
@@ -1004,7 +1008,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
 
             if (currentActiveSession == null) {
                 lastReadLength = currentReadLength
-                currentActiveSession = ReadRecordSession(
+                currentActiveSession = captureReadingProgress(ReadRecordSession(
                     deviceId = "",
                     bookName = currentBookName,
                     bookAuthor = currentBookAuthor,
@@ -1012,7 +1016,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                     startTime = readStartTime,
                     endTime = readStartTime,
                     words = durChapterIndex.toLong()
-                )
+                ))
             }
         }
     }
@@ -1037,10 +1041,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 return
             }
 
-            currentActiveSession = currentActiveSession!!.copy(
-                endTime = endTime,
-                words = durChapterIndex.toLong()
-            )
+            currentActiveSession = captureReadingProgress(currentActiveSession!!).copy(endTime = endTime)
 
             readStartTime = endTime
             lastReadLength = currentLength
@@ -1059,6 +1060,15 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    private fun captureReadingProgress(session: ReadRecordSession): ReadRecordSession {
+        val currentBook = book ?: return session
+        if (!session.matchesBook(currentBook.bookUrl, currentBook.name, currentBook.author)) return session
+        val length = readerChapterInputFor(durChapterIndex)
+            ?.takeIf { it.book.bookUrl == currentBook.bookUrl }
+            ?.source?.semanticContent?.length
+        return session.recordPosition(durChapterIndex, durChapterPos, length)
+    }
+
     fun stopAutoSaveSession() {
         synchronized(this) {
             autoSaveJob?.cancel()
@@ -1067,60 +1077,39 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     }
 
     fun commitReadSession() {
-        val sessionToCommit = synchronized(this) {
-            val session = currentActiveSession
+        synchronized(this) {
+            val session = currentActiveSession ?: return
             currentActiveSession = null
-            session
-        } ?: return
-        ioScope.launch {
-            saveSessionToDb(sessionToCommit)
+            val currentBook = book
+            val detached = if (currentBook != null &&
+                session.matchesBook(currentBook.bookUrl, currentBook.name, currentBook.author)) {
+                captureReadingProgress(session).copy(endTime = System.currentTimeMillis())
+            } else session
+            // Enqueue before releasing the reader lock so a new visit cannot overtake this one.
+            if (detached.endTime > detached.startTime) readSessionJournal.enqueue(detached)
         }
+        ioScope.launch { flushReadSessions() }
     }
 
-    /**
-     * 内部提交逻辑（auto-save 专用）：保存后立即创建新 session 保证连续记录
-     */
+    /** Detach and enqueue under the same lock as pause, preserving chronological checkpoints. */
     private suspend fun commitSessionInternal() {
-        val sessionToSave = synchronized(this) { currentActiveSession } ?: return
-        val sessionDuration = sessionToSave.endTime - sessionToSave.startTime
-        if (sessionDuration < MIN_READ_DURATION) {
-            return
-        }
-        try {
-            readRecordRepository.saveReadSession(sessionToSave)
-        } catch (e: Exception) {
-            AppLog.put("保存阅读会话出错: ${sessionToSave.bookName}", e)
-            return
-        }
-        // 保存成功后立即创建新 session，避免 auto-save 空窗期
         synchronized(this) {
-            val current = currentActiveSession
-            if (current != null &&
-                current.matchesBook(
-                    sessionToSave.bookUrl,
-                    sessionToSave.bookName,
-                    sessionToSave.bookAuthor
-                )
-            ) {
-                currentActiveSession = current.copy(
-                    startTime = sessionToSave.endTime,
-                    endTime = sessionToSave.endTime,
-                    words = durChapterIndex.toLong()
-                )
+            val session = currentActiveSession
+            if (session != null && session.endTime - session.startTime >= MIN_READ_DURATION) {
+                currentActiveSession = session.copy(startTime = session.endTime, endTime = session.endTime)
+                readSessionJournal.enqueue(session)
             }
         }
+        flushReadSessions()
     }
 
-    /**
-     * 将 session 写入数据库（pause 专用，不重建 session）
-     */
-    private suspend fun saveSessionToDb(session: ReadRecordSession) {
-        val sessionDuration = session.endTime - session.startTime
-        if (sessionDuration < MIN_READ_DURATION) return
+    private suspend fun flushReadSessions() {
         try {
-            readRecordRepository.saveReadSession(session)
-        } catch (e: Exception) {
-            AppLog.put("保存阅读会话出错: ${session.bookName}", e)
+            readSessionJournal.flush()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.put("保存阅读会话出错，将在下次保存时重试", error)
         }
     }
 
@@ -2103,6 +2092,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     }
 
     fun saveRead(pageChanged: Boolean = false) {
+        synchronized(this) {
+            currentActiveSession = currentActiveSession?.let(::captureReadingProgress)
+        }
         // 与本次请求的书一起捕获位置，避免队列里旧书的任务读到新书的会话状态。
         val book = book ?: return
         val chapterIndex = durChapterIndex

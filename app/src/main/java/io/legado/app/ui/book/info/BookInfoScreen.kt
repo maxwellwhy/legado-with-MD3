@@ -83,6 +83,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.legado.app.core.designsystem.wenku8.effects.archiveReveal
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -253,8 +254,9 @@ fun BookInfoScreen(
         loadCoverOnlyOnWifi = state.loadCoverOnlyOnWifi,
     )
 
+    io.legado.app.core.designsystem.wenku8.effects.Wenku8RevealScope(state.book?.bookUrl, ready = state.book != null) {
     BookInfoColorTheme(theme = bookColorTheme.takeIf {
-        canApplyCoverTheme && backdropStyle?.showCover == true
+        canApplyCoverTheme && backdropStyle?.showCover == true && !LegadoTheme.isWenku8
     }) {
         BookInfoScreenContent(
             state = state,
@@ -274,6 +276,7 @@ fun BookInfoScreen(
                 }
             },
         )
+    }
     }
 
     if (state.showPrivatePasswordDialog) {
@@ -322,7 +325,7 @@ private fun BookInfoScreenContent(
     val scrollBehavior = if (isMiuix) {
         MiuixGlassScrollBehavior(MiuixScrollBehavior())
     } else {
-        M3GlassScrollBehavior(TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
+        M3GlassScrollBehavior(if (LegadoTheme.isWenku8) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
     }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -649,6 +652,7 @@ private fun BookInfoScreenContent(
             show = currentSheet == BookInfoSheet.ReadRecord,
             totalReadTime = state.readRecordTotalTime,
             timelineDays = state.readRecordTimelineDays,
+            progress = state.readRecordProgress,
             onDismissRequest = { onIntent(BookInfoIntent.DismissSheet) },
         )
         is BookInfoSheet.WebFiles -> WebFileSheet(
@@ -816,6 +820,13 @@ private fun BookInfoTransparentTopAppBar(
     onBackPressed: () -> Unit,
     scrollBehavior: GlassTopAppBarScrollBehavior,
 ) {
+    if (LegadoTheme.isWenku8) {
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8TopBar(
+            title = stringResource(R.string.book_info),
+            navigationIcon = { TopBarNavigationButton(onClick = onBackPressed) },
+            actions = { BookInfoTopBarActions(state, onMenuAction) })
+        return
+    }
     val hazeState = LocalHazeState.current
     val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
     val isMochi = LegadoTheme.composeEngine == ComposeEngine.Mochi
@@ -1167,6 +1178,7 @@ private fun BookInfoBackdrop(
     usesDefaultCover: Boolean,
     onNetworkCoverLoadError: (String?) -> Unit,
 ) {
+    if (LegadoTheme.isWenku8) return
     val backdropState = remember(
         book.name,
         book.author,
@@ -1430,7 +1442,7 @@ private fun BookInfoHeader(
                     modifier = Modifier
                         .weight(1f)
                         .align(Alignment.CenterVertically)
-                        .padding(top = 8.dp, bottom = 8.dp),
+                        .padding(top = 8.dp, bottom = 8.dp).archiveReveal(2),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (locked) {
@@ -1730,6 +1742,8 @@ private fun BookInfoSummary(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (LegadoTheme.isWenku8) io.legado.app.core.designsystem.wenku8.chrome.Wenku8ArchiveSection(
+            title = stringResource(R.string.book_info), code = "01 / CONTENTS")
         AnimatedTextLine(
             text = stringResource(R.string.toc_s, book.durChapterTitle ?: stringResource(R.string.loading)),
             style = LegadoTheme.typography.titleMedium,

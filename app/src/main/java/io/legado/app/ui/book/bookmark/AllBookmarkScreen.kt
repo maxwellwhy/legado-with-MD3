@@ -90,6 +90,7 @@ private enum class BookmarkBodyState { Loading, EmptyLibrary, Overview, Detail }
 fun AllBookmarkRouteScreen(
     viewModel: AllBookmarkViewModel = koinViewModel(),
     onBack: () -> Unit,
+    embeddedInNavigation: Boolean = false,
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -123,6 +124,8 @@ fun AllBookmarkRouteScreen(
             exportLauncher.launch(null)
         },
         onBack = onBack,
+        embeddedInNavigation = embeddedInNavigation,
+        exportAllAction = { io.legado.app.feature.bookmarks.export.ExportAllExcerptsAction() },
     )
 }
 
@@ -133,6 +136,8 @@ fun AllBookmarkScreen(
     onIntent: (AllBookmarkIntent) -> Unit,
     onRequestExport: (BookmarkBookKey, Boolean) -> Unit,
     onBack: () -> Unit,
+    embeddedInNavigation: Boolean = false,
+    exportAllAction: @Composable () -> Unit = {},
 ) {
     val selectedBook = state.selectedBook
     var showSearch by remember(selectedBook?.key) { mutableStateOf(false) }
@@ -188,16 +193,17 @@ fun AllBookmarkScreen(
         topBar = {
             Column {
                 GlassMediumFlexibleTopAppBar(
-                    title = selectedBook?.key?.name ?: stringResource(R.string.all_bookmark),
+                    title = selectedBook?.key?.name ?: stringResource(if (embeddedInNavigation) R.string.bookmark else R.string.all_bookmark),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        TopBarNavigationButton(
+                        if (!embeddedInNavigation || selectedBook != null) TopBarNavigationButton(
                             onClick = {
                                 if (selectedBook == null) onBack() else onIntent(AllBookmarkIntent.CloseBook)
                             }
                         )
                     },
                     actions = {
+                        exportAllAction()
                         if (!alwaysShowSearch) {
                             TopBarActionButton(
                                 onClick = {

@@ -20,6 +20,10 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.readRecord.ReadRecordTimelineDay
+import io.legado.app.ui.book.readRecord.ReadRecordProgressUi
+import io.legado.app.ui.book.readRecord.summarizeReadingProgress
+import io.legado.app.ui.book.readRecord.withChapterReference
+import kotlinx.coroutines.flow.flatMapLatest
 import io.legado.app.data.repository.BookGroupRepository
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.BookSourceRepository
@@ -283,6 +287,7 @@ class BookInfoViewModel(
     private var currentHasCustomGroup = false
     private var currentReadRecordTotalTime = 0L
     private var currentReadRecordTimelineDays: List<ReadRecordTimelineDay> = emptyList()
+    private var currentReadRecordProgress: ReadRecordProgressUi? = null
     private var observingReadRecordKey: String? = null
     private var chapterChanged = false
 
@@ -1763,13 +1768,20 @@ class BookInfoViewModel(
                 readRecordRepository.getBookCopyTimelineDays(book.bookUrl, book.name, book.author)
             ) { totalTime, timelineDays ->
                 totalTime to timelineDays
-            }.collectLatest { (totalTime, timelineDays) ->
+            }.flatMapLatest { (totalTime, timelineDays) ->
+                bookRepository.observeReadingChapterReferences(timelineDays.flatMap { it.sessions }).map { references ->
+                    Triple(totalTime, timelineDays, summarizeReadingProgress(timelineDays.flatMap { it.sessions })
+                        ?.withChapterReference(references[book.name to book.author]))
+                }
+            }.collectLatest { (totalTime, timelineDays, progress) ->
                 currentReadRecordTotalTime = totalTime
                 currentReadRecordTimelineDays = timelineDays
+                currentReadRecordProgress = progress
                 _screenState.update {
                     it.copy(
                         readRecordTotalTime = currentReadRecordTotalTime,
-                        readRecordTimelineDays = currentReadRecordTimelineDays
+                        readRecordTimelineDays = currentReadRecordTimelineDays,
+                        readRecordProgress = currentReadRecordProgress,
                     )
                 }
             }
@@ -1782,6 +1794,7 @@ class BookInfoViewModel(
         observingReadRecordKey = null
         currentReadRecordTotalTime = 0L
         currentReadRecordTimelineDays = emptyList()
+        currentReadRecordProgress = null
     }
 
     private fun dismissSheet() {
@@ -1819,6 +1832,7 @@ class BookInfoViewModel(
                 hasCustomGroup = currentHasCustomGroup,
                 readRecordTotalTime = currentReadRecordTotalTime,
                 readRecordTimelineDays = currentReadRecordTimelineDays,
+                readRecordProgress = currentReadRecordProgress,
                 inBookshelf = inBookshelf,
                 bookSource = bookSource,
                 bookSourceUi = bookSource?.toBookInfoSourceUi(),

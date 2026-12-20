@@ -31,7 +31,6 @@ sealed interface AboutDialog {
 sealed interface AboutIntent {
     data object DismissSheet : AboutIntent
     data object DismissDialog : AboutIntent
-    data object CheckUpdate : AboutIntent
     data class ShowMdFile(val title: String, val fileName: String) : AboutIntent
     data object ShowCrashLogs : AboutIntent
     data object SaveLog : AboutIntent

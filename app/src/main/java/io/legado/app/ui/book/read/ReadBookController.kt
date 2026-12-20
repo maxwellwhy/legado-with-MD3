@@ -678,6 +678,25 @@ class ReadBookController(
         }
     }
 
+    fun isListeningDoubleTapEnabled(): Boolean = ReadAloud.isWenku8Online && ReadBook.isCurrentBookReadAloud
+
+    fun onListeningTextDoubleTap(chapterIndex: Int, chapterPosition: Int) {
+        val request = io.legado.app.service.readaloud.ReadAloudBookSession.captureReader() ?: return
+        val input = ReadBook.readerChapterInputWindow.let { window ->
+            listOfNotNull(window.previous, window.current, window.next).firstOrNull { it.chapter.index == chapterIndex }
+        } ?: return
+        val units = io.legado.app.domain.model.readaloud.wenku8SpeechSegments(input.source.semanticContent)
+        val unit = units.lastOrNull { it.chapterPosition <= chapterPosition } ?: return
+        val session = ReadAloud.bookSession.state.value
+        if (session.chapterIndex == chapterIndex && session.chapterPosition in unit.chapterPosition until unit.chapterPosition + unit.text.length) {
+            if (BaseReadAloudService.isPlay()) ReadAloud.pause(activity) else ReadAloud.resume(activity)
+        } else {
+            ReadAloud.playRequest(activity, request.copy(chapterIndex = chapterIndex, input = input,
+                pagination = request.pagination?.takeIf { it.chapterIndex == chapterIndex }),
+                chapterPosition = unit.chapterPosition)
+        }
+    }
+
     fun onComposeReaderElementClick(element: ReaderElement): Boolean = when (element) {
         is ReaderElement.Text -> when {
             element.markingId != null -> { onMarkingClick(element.markingId); true }
@@ -1086,6 +1105,9 @@ class ReadBookController(
         viewModel.updateComposeReaderPage(
             position = ReaderPageNavigator.chapterPosition(directReaderPages, boundedIndex),
             pageContext = directReaderPageContext(boundedIndex),
+            nextPageContext = directReaderPages.getOrNull(boundedIndex + 1)
+                ?.takeIf { !it.isPlaceholder && it.id.chapterIndex == directReaderPages[boundedIndex].id.chapterIndex }
+                ?.let { directReaderPageContext(boundedIndex + 1) },
         )
         return updateReaderPageWindow(directReaderWindow(boundedIndex))
     }

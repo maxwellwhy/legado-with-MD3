@@ -7,6 +7,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.readRecord.ReadRecordTimelineDay
+import io.legado.app.ui.book.readRecord.ReadRecordProgressUi
 import io.legado.app.domain.model.BookshelfConflict
 import io.legado.app.domain.model.ConflictBookSummary
 import io.legado.app.domain.model.PrivateAccessState
@@ -33,6 +34,7 @@ data class BookInfoUiState(
     val hasCustomGroup: Boolean = false,
     val readRecordTotalTime: Long = 0L,
     val readRecordTimelineDays: List<ReadRecordTimelineDay> = emptyList(),
+    val readRecordProgress: ReadRecordProgressUi? = null,
     val inBookshelf: Boolean = false,
     val bookSource: BookSource? = null,
     val bookSourceUi: BookInfoSourceUi? = null,

@@ -195,7 +195,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     }
 
-    private val sessionStore: ReadAloudSessionStore by lazy {
+    protected val sessionStore: ReadAloudSessionStore by lazy {
         get(ReadAloudSessionStore::class.java)
     }
     private val readAloudSettingsGateway: ReadAloudSettingsGateway by lazy {
@@ -458,6 +458,7 @@ abstract class BaseReadAloudService : BaseService(),
         requestedChapterPosition: Int?,
     ) {
         if (stopRequested) return
+        resumeAfterSleepChapter = false
         // 每次"从指定位置开始朗读"都是新会话：恢复页面跟随朗读（手动脱离后点"从此处朗读"等）
         sessionStore.restoreReadAloudFollow()
         clearFinishChapterTimerIfChapterChanged(bookSession.chapterIndex)
@@ -477,6 +478,7 @@ abstract class BaseReadAloudService : BaseService(),
                 semanticContent = input.source.semanticContent,
                 pageStarts = pagination.pageStarts,
                 contentSplitMode = contentSplitMode,
+                wenku8Segments = ReadAloud.isWenku8Online,
             )
             val splitPolicy = contentSplitPolicy(contentSplitMode)
             val start = resolveReadAloudStartPosition(
@@ -498,6 +500,10 @@ abstract class BaseReadAloudService : BaseService(),
                 splitByPage = preparedReadAloudByPage,
                 policy = splitPolicy,
             )
+            if (ReadAloud.isWenku8Online) {
+                preparedReadAloudNumber = (preparedParagraphs.firstOrNull { it.endPosition > preparedReadAloudNumber }
+                    ?: preparedParagraphs.lastOrNull())?.chapterPosition ?: preparedReadAloudNumber
+            }
             // 偏移按含标记的正文算，所以这一份保留标记；去掉标记是送进引擎前的最后一步
             var preparedContentList = preparedParagraphs
                 .map { it.text }
@@ -548,7 +554,8 @@ abstract class BaseReadAloudService : BaseService(),
                 }
             }
             // 只有卷名的章节没有正文坐标，从历史进度恢复时也从卷名开始读。
-            val shouldReadChapterTitle = shouldSpeakChapterTitle(
+            // Wenku8 在线音色自带章节标题朗读，本地再读一遍会重复。
+            val shouldReadChapterTitle = !ReadAloud.isWenku8Online && shouldSpeakChapterTitle(
                 readTitleEnabled = readAloudSettingsGateway.currentSettings.readChapterTitle,
                 title = preparedChapter.title,
                 hasReadableParagraphs = preparedParagraphs.isNotEmpty(),
@@ -1084,6 +1091,7 @@ abstract class BaseReadAloudService : BaseService(),
             pageStarts = pagination.pageStarts,
             contentSplitMode = readerReadAloudChapter?.contentSplitMode
                 ?: resolveContentSplitMode(),
+            wenku8Segments = ReadAloud.isWenku8Online,
         )
         val latestPageIndex = latestChapter.pageIndexAt((currentProgress - 1).coerceAtLeast(0))
         readerReadAloudChapter = latestChapter
@@ -1320,7 +1328,7 @@ abstract class BaseReadAloudService : BaseService(),
                     }
                     if (timeMinute == PlaybackTimer.MIN_MINUTES) {
                         if (!finishChapter) {
-                            ReadAloud.stop(this@BaseReadAloudService)
+                            if (ReadAloud.isWenku8Online) pauseReadAloud() else ReadAloud.stop(this@BaseReadAloudService)
                         }
                         sessionStore.updateTimer(timeMinute)
                         postEvent(EventBus.READ_ALOUD_DS, timeMinute)
@@ -1910,6 +1918,8 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     /** Handles a playback engine's natural chapter boundary atomically with timer expiry. */
+    protected var resumeAfterSleepChapter = false
+
     protected fun completeCurrentChapter() {
         synchronized(finishChapterTimerLock) {
             val chapterIndex = readerReadAloudChapter?.chapterIndex ?: currentChapterIndex
@@ -1928,6 +1938,14 @@ abstract class BaseReadAloudService : BaseService(),
             }
             when (decision.action) {
                 ChapterCompletionAction.STOP -> {
+                    if (ReadAloud.isWenku8Online) {
+                        resumeAfterSleepChapter = true
+                        val end = ((readerReadAloudChapter?.chapterLength ?: 1) - 1).coerceAtLeast(0)
+                        currentProgress = end
+                        bookSession.updateProgress(end, forceSave = true)
+                        pauseReadAloud()
+                        return
+                    }
                     // 先标记停止，避免提交末页触发重排时重新启动朗读。章末不是最后一次
                     // TTS/音频进度回调的位置：引擎可能只上报段首，或已把下一段游标归零。
                     requestStop()

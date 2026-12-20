@@ -24,6 +24,7 @@ import io.legado.app.ui.theme.colorScheme.YuukaColorScheme
 object ThemeEngine {
 
     private val predefinedColorSchemes: Map<AppThemeMode, BaseColorScheme> = mapOf(
+        AppThemeMode.Wenku8 to io.legado.app.core.designsystem.wenku8.Wenku8Design,
         AppThemeMode.GR to GRColorScheme,
         AppThemeMode.Lemon to LemonColorScheme,
         AppThemeMode.WH to WHColorScheme,

@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import io.legado.app.core.designsystem.wenku8.wenku8ArchiveBackdrop
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +100,20 @@ fun AppScaffold(
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
+    io.legado.app.core.designsystem.wenku8.effects.Wenku8ScreenMotion {
+    val archiveContent: @Composable (PaddingValues) -> Unit = { padding ->
+        val theme = LocalAppUiConfiguration.current.theme
+        val density = LocalDensity.current
+        val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+        Box(Modifier.fillMaxSize().then(
+            if (LegadoTheme.isWenku8 && !theme.hasBackgroundImage(LegadoTheme.isDark))
+                Modifier.wenku8ArchiveBackdrop(LegadoTheme.colorScheme.onSurface, top)
+            else Modifier
+        )) {
+            if (io.legado.app.core.designsystem.wenku8.effects.LocalArchiveReveal.current != null) content(padding)
+            else io.legado.app.core.designsystem.wenku8.effects.Wenku8RevealScope(Unit) { content(padding) }
+        }
+    }
     val isDark = LegadoTheme.isDark
     val configuration = LocalAppUiConfiguration.current
     val eInkGlobalMode = configuration.appShell.eInkGlobalMode
@@ -108,7 +124,10 @@ fun AppScaffold(
     val hazeState = if (composeEngine == ComposeEngine.Material && hasBars && themeSettings.enableBlur) {
         remember { HazeState() }
     } else null
+    val effectsPolicy = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects()
     val nativeSamplingSupported = !eInkGlobalMode && !disableContentSampling &&
+        (effectsPolicy.optics || effectsPolicy.blur || effectsPolicy.edgeBlur ||
+            composeEngine != ComposeEngine.Material) &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val liquidGlassEnabled = !eInkGlobalMode && composeEngine == ComposeEngine.Material &&
         topBar != null && themeSettings.topBarButtonStyle == "liquid"
@@ -242,7 +261,7 @@ fun AppScaffold(
                                 if (miuixBackdrop != null) {
                                     BackgroundImageContent(isDark = isDark, hazeState = null)
                                 }
-                                content(
+                                archiveContent(
                                     if (contentDrawsBehindBars) scaffoldPadding
                                     else PaddingValues(0.dp)
                                 )
@@ -342,7 +361,7 @@ fun AppScaffold(
                                 if (mochiBackdrop != null || mochiScrollBlur || couiBackdrop != null) {
                                     BackgroundImageContent(isDark = isDark, hazeState = hazeState)
                                 }
-                                content(
+                                archiveContent(
                                     if (contentDrawsBehindBars) scaffoldPadding
                                     else PaddingValues(0.dp)
                                 )
@@ -359,6 +378,7 @@ fun AppScaffold(
             }
         }
     }
+}
 }
 
 

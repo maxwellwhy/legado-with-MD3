@@ -278,6 +278,8 @@ fun AppAlertDialog(
                             Modifier
                         }
                     ),
+                    shape = if (LocalAppUiConfiguration.current.theme.appTheme == "wenku8")
+                        androidx.compose.foundation.shape.RoundedCornerShape(4.dp) else AlertDialogDefaults.shape,
                     containerColor = LegadoTheme.colorScheme.surfaceContainer,
                     iconContentColor = LegadoTheme.colorScheme.primary,
                     titleContentColor = LegadoTheme.colorScheme.onSurface,

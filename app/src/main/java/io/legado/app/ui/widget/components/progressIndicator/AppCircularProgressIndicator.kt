@@ -15,6 +15,10 @@ fun AppCircularProgressIndicator(
     progress: Float? = null,
     strokeWidth: Dp = if (composeEngine == ComposeEngine.Oxygen) io.oxygenx.ui.feedback.ProgressDefaults.CircularStroke else 4.dp,
 ) {
+    if (io.legado.app.ui.theme.LegadoTheme.isWenku8) {
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8Loading(modifier, progress)
+        return
+    }
     when (composeEngine) {
         ComposeEngine.Oxygen -> {
             io.oxygenx.material3.ProvideMaterial3Content {

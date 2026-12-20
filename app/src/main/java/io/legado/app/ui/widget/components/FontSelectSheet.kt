@@ -64,6 +64,7 @@ fun FontSelectSheet(
     val selectedFontName = remember(selectedFontPath) {
         selectedFontPath?.let {
             runCatching {
+                if (it == io.legado.app.help.BUNDLED_READING_FONT) return@runCatching io.legado.app.help.BUNDLED_READING_FONT_FILE_NAME
                 val uri = it.toUri()
                 if (uri.isContentScheme()) {
                     DocumentFile.fromSingleUri(context, uri)?.name

@@ -51,6 +51,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.stringArrayResource
+import io.legado.app.ui.widget.components.image.cover.CoilBookCover
+import io.legado.app.feature.bookshelf.archive.Wenku8ShelfCatalogueRow
+import io.legado.app.feature.bookshelf.archive.Wenku8ShelfDiscoveryHeader
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -69,6 +78,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.UploadFile
@@ -94,6 +104,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -120,6 +132,7 @@ import io.legado.app.core.ui.bookshelf.diagonalBookshelfHeaderHeight
 import io.legado.app.core.ui.bookshelf.dimensionalBookshelfHeight
 import io.legado.app.core.ui.bookshelf.rememberDiagonalHeaderViewportHeight
 import io.legado.app.data.entities.BookGroup
+import io.legado.app.feature.bookshelf.drawer.BookshelfGroupDrawer
 import io.legado.app.domain.model.PrivateUnlockTarget
 import io.legado.app.domain.model.settings.BookshelfHeaderStyle
 import io.legado.app.help.security.BiometricUnlockLauncher
@@ -184,6 +197,9 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.SelectAll
+import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 
 @OptIn(
     ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
@@ -694,6 +710,15 @@ fun BookshelfScreen(
         }
     }
 
+    BookshelfGroupDrawer(
+        enabled = bookGroupStyle == 3,
+        groups = uiState.groups,
+        selectedGroupId = uiState.selectedGroupId,
+        onSelectGroup = { onIntent(BookshelfIntent.ChangeGroup(it)) },
+        onManageGroups = {
+            onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.GroupManageSheet))
+        },
+    ) { openGroupDrawer, drawerTriggerFocus ->
     AppScaffold(
         modifier = if (pagerTopBarHost != null) {
             Modifier
@@ -711,6 +736,78 @@ fun BookshelfScreen(
         },
         topBar = {
             val bookshelfTopBarActions: @Composable RowScope.() -> Unit = {
+                    AnimatedVisibility(visible = isEditMode) {
+                        TopBarActionButton(
+                            onClick = { onIntent(BookshelfIntent.SelectAllVisible) },
+                            imageVector = Icons.Default.SelectAll,
+                            contentDescription = stringResource(R.string.select_all)
+                        )
+                    }
+                    AnimatedVisibility(visible = isEditMode) {
+                        TopBarActionButton(
+                            onClick = { onIntent(BookshelfIntent.InvertVisibleSelection) },
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.revert_selection)
+                        )
+                    }
+                    AnimatedVisibility(visible = isEditMode) {
+                        TopBarActionButton(
+                            onClick = {
+                                if (selectedBookUrls.isNotEmpty()) {
+                                    onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.BatchDownloadConfirmDialog))
+                                }
+                            },
+                            imageVector = Icons.Default.Download,
+                            contentDescription = stringResource(R.string.action_download)
+                        )
+                    }
+                    AnimatedVisibility(visible = isEditMode) {
+                        TopBarActionButton(
+                            onClick = {
+                                if (selectedBookUrls.isNotEmpty()) {
+                                    onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.GroupSelectSheet))
+                                }
+                            },
+                            imageVector = Icons.Default.Bookmarks,
+                            contentDescription = stringResource(R.string.move_to_group)
+                        )
+                    }
+                    AnimatedVisibility(visible = isEditMode && uiState.privateAccess.hasPassword) {
+                        val selected = uiState.items.filter { it.book.bookUrl in selectedBookUrls }
+                        val targetPrivate = selected.none { it.isPrivate }
+                        TopBarActionButton(
+                            onClick = {
+                                if (selectedBookUrls.isNotEmpty()) {
+                                    onIntent(
+                                        BookshelfIntent.SetBooksPrivate(
+                                            selectedBookUrls,
+                                            targetPrivate
+                                        )
+                                    )
+                                }
+                            },
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = stringResource(
+                                if (targetPrivate) {
+                                    R.string.private_mark_book
+                                } else {
+                                    R.string.private_unmark_book
+                                }
+                            )
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isEditMode) {
+                        TopBarActionButton(
+                            onClick = {
+                                if (selectedBookUrls.isNotEmpty()) {
+                                    onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.DeleteBooksConfirmDialog))
+                                }
+                            },
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete_selected)
+                        )
+                    }
                     if (!isEditMode) {
                         val moreActions = buildList {
                             if (showAlternateSearchInMenu) {
@@ -837,6 +934,9 @@ fun BookshelfScreen(
                             ?.let(onNavigateToSearch)
                     },
                     onClearSearch = { onIntent(BookshelfIntent.SetSearchKey("")) },
+                    onExitEditMode = exitEditMode,
+                    onOpenGroupDrawer = openGroupDrawer,
+                    drawerTriggerFocus = drawerTriggerFocus,
                     actions = bookshelfTopBarActions,
                     bottomContent = bookshelfTopBarBottom,
                 )
@@ -1049,6 +1149,7 @@ fun BookshelfScreen(
                                 uiState = uiState,
                                 selectedBookUrls = selectedBookUrls,
                                 canReorderBooks = false,
+                                onConfigure = { onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.ConfigSheet)) },
                                 onToggleBookSelection = { toggleBookSelection(it.book.bookUrl) },
                                 draggingBooks = null,
                                 pendingSavedBooks = null,
@@ -1134,6 +1235,7 @@ fun BookshelfScreen(
                                             uiState = uiState,
                                             selectedBookUrls = selectedBookUrls,
                                             canReorderBooks = canReorderBooks,
+                                            onConfigure = { onIntent(BookshelfIntent.ShowOverlay(BookshelfOverlay.ConfigSheet)) },
                                             onToggleBookSelection = { toggleBookSelection(it.book.bookUrl) },
                                             draggingBooks = if (isSelectedGroup) {
                                                 uiState.draggingBooks
@@ -1292,6 +1394,8 @@ fun BookshelfScreen(
         }
     }
 
+    }
+
     BookshelfOverlays(
         activeOverlay = activeOverlay,
         uiState = uiState,
@@ -1400,6 +1504,9 @@ internal fun BookshelfTopBar(
     onSearchQueryChange: (String) -> Unit,
     onSearchSubmit: (String) -> Unit,
     onClearSearch: () -> Unit,
+    onExitEditMode: () -> Unit,
+    onOpenGroupDrawer: (() -> Unit)?,
+    drawerTriggerFocus: FocusRequester,
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable ColumnScope.() -> Unit = {}
 ) {
@@ -1408,13 +1515,32 @@ internal fun BookshelfTopBar(
     val searchFirst = uiState.settings.bookshelfSearchActionDirectToSearch
     GlassMediumFlexibleTopAppBar(
         modifier = Modifier.fillMaxWidth(),
+        navigationIcon = {
+            if (uiState.isEditMode) {
+                TopBarNavigationButton(
+                    onClick = onExitEditMode,
+                    imageVector = AppIcons.Close,
+                    contentDescription = exitEditModeDescription
+                )
+            } else if (uiState.bookGroupStyle == 3 && onOpenGroupDrawer != null) {
+                TopBarNavigationButton(
+                    modifier = Modifier.focusRequester(drawerTriggerFocus),
+                    onClick = onOpenGroupDrawer,
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = stringResource(R.string.wenku8_open_groups),
+                )
+            }
+        },
         title = if (uiState.isLoading) {
             stringResource(R.string.loading)
+        } else if (LegadoTheme.isWenku8 && !uiState.isEditMode) {
+            stringResource(R.string.bookshelf) + if (uiState.upBooksCount > 0) " (${uiState.upBooksCount})" else ""
         } else {
             uiState.title.ifEmpty { stringResource(R.string.bookshelf) }
         },
         useCharMode = uiState.isLoading,
-        subtitle = uiState.subtitle,
+        subtitle = uiState.subtitle ?: if (LegadoTheme.isWenku8) uiState.currentGroupName else null,
+        archiveCode = stringResource(R.string.wenku8_shelf_code),
         scrollBehavior = scrollBehavior,
         isContentScrolled = isContentScrolled,
         actions = {
@@ -1852,6 +1978,7 @@ fun BookshelfPage(
     uiState: BookshelfUiState,
     selectedBookUrls: ImmutableSet<String>,
     canReorderBooks: Boolean,
+    onConfigure: () -> Unit = {},
     onToggleBookSelection: (BookUiItem) -> Unit,
     draggingBooks: ImmutableList<BookUiItem>?,
     pendingSavedBooks: ImmutableList<BookUiItem>?,
@@ -1920,6 +2047,7 @@ fun BookshelfPage(
     } else {
         uiState.settings.bookshelfLayoutListPortrait
     }
+    val discoveryLayout = !uiState.isEditMode
     val columns = if (bookshelfLayoutMode == 0) bookshelfLayoutList else bookshelfLayoutGrid
     val isGridMode = bookshelfLayoutMode != 0
     val bookItemGridStyle = uiState.settings.bookshelfGridLayout
@@ -1931,7 +2059,9 @@ fun BookshelfPage(
         if (immersiveGrid) 0.dp else bookshelfCoverGridSidePadding()
     // 关闭「固定列数」时列数由封面宽度推出：单元格最小宽度 = 封面 + 左右内边距（沉浸模式下无内边距）。
     val coverItemPadding = if (immersiveGrid) 0 else 4
-    val gridCells = if (isGridMode && !uiState.settings.bookshelfGridFixedColumns) {
+    val gridCells = if (discoveryLayout && !isGridMode) {
+        GridCells.Adaptive(340.dp)
+    } else if (isGridMode && !uiState.settings.bookshelfGridFixedColumns) {
         GridCells.Adaptive(minSize = (uiState.settings.bookshelfGridCoverWidth + coverItemPadding * 2).dp)
     } else {
         GridCells.Fixed(columns.coerceAtLeast(1))
@@ -2030,6 +2160,35 @@ fun BookshelfPage(
         }
     }
 
+    val catalogueTitle = stringResource(R.string.private_hidden_label)
+    val sortEntries = stringArrayResource(R.array.bookshelf_px_array)
+    val effectiveSort = uiState.groups.firstOrNull { it.groupId == sharedCoverGroupId }
+        ?.bookSort?.takeIf { it >= 0 } ?: uiState.bookshelfSort
+    val sortLabel = sortEntries.getOrElse(effectiveSort) { sortEntries.first() }
+    val archiveCover: @Composable (Int, Modifier, String?, Boolean) -> Unit = { index, modifier, source, volume ->
+        val item = displayBooks[index]
+        if (uiState.isBookLocked(item)) {
+            Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Lock, catalogueTitle)
+            }
+        } else {
+            CoilBookCover(name = item.book.name, author = item.book.author,
+                path = item.book.getDisplayCover(), bookUrl = item.book.bookUrl,
+                preferCache = true, modifier = modifier, radius = 2.dp,
+                showLoadingPlaceholder = !volume, blankWhileLoading = volume,
+                sharedTransitionScope = if (source != null) sharedTransitionScope else null,
+                animatedVisibilityScope = if (source != null) animatedVisibilityScope else null,
+                sharedCoverKey = source?.let { bookCoverSharedElementKey(item.book.bookUrl, it) })
+        }
+    }
+    fun openArchive(index: Int, details: Boolean, source: String = bookshelfSharedCoverSourceId(sharedCoverGroupId)) {
+        val item = displayBooks[index]
+        val coverKey = bookCoverSharedElementKey(item.book.bookUrl, source)
+        if (details) onBookLongClick(item.book, coverKey)
+        else if (uiState.isBookLocked(item)) onLockedBookClick(item.book.bookUrl)
+        else onBookClick(item.book, coverKey)
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -2039,6 +2198,7 @@ fun BookshelfPage(
                 }
             )
     ) {
+        io.legado.app.core.designsystem.wenku8.effects.Wenku8RevealScope(sharedCoverGroupId, ready = !uiState.isInitialLoading) {
         val contentPadding = adaptiveContentPaddingBookshelfCoverGrid(
             top = paddingValues.calculateTopPadding(),
             bottom = bookshelfPageBottomPadding(uiState.useRaisedBottomInset, bottomOverlayPadding),
@@ -2076,7 +2236,12 @@ fun BookshelfPage(
                         if (this != null) Modifier.skipToLookaheadSize() else Modifier
                     }
                 ),
-            contentPadding = contentPadding,
+            contentPadding = if (discoveryLayout && LegadoTheme.isWenku8) adaptiveContentPaddingBookshelf(
+                top = paddingValues.calculateTopPadding(),
+                bottom = (if (uiState.useRaisedBottomInset) 120.dp else 8.dp)
+                    .coerceAtLeast(LocalBottomOverlayPadding.current),
+                horizontal = if (discoveryLayout) 24.dp else 8.dp
+            ) else contentPadding,
             // 列表模式同样支持每行多本：卡片宽度被切分后，相邻卡片的边框会贴成一条线，
             // 所以水平方向也要留间距，取与网格一致的间距（垂直方向由卡片自身 4dp 内边距提供）。
             // 沉浸网格下卡片不再留内边距，间距收窄到 1dp 就是封面之间唯一的间隙。
@@ -2085,7 +2250,27 @@ fun BookshelfPage(
             showFastScroll = showFastScroll,
             leadingItemHeight = leadingItemHeight,
         ) {
-            if (leadingContent != null) {
+            if (discoveryLayout && LegadoTheme.isWenku8) {
+                item(key = "wenku8-discovery-header", span = { GridItemSpan(maxLineSpan) }) {
+                    Wenku8ShelfDiscoveryHeader(
+                        showShelf = uiState.settings.wenku8ShowArchiveShelf && !uiState.isSearch,
+                        sortLabel = sortLabel, onSort = onConfigure,
+                    ) {
+                        key(effectiveSort, uiState.settings.bookshelfSortOrder, displayBooks.first().book.bookUrl, uiState.settings.wenku8ArchiveShelfBookCount) {
+                            io.legado.app.feature.bookshelf.archive.Wenku8ArchiveShelf(
+                                count = displayBooks.size.coerceAtMost(uiState.settings.wenku8ArchiveShelfBookCount.coerceIn(1, 100)), initialIndex = 0,
+                                key = { displayBooks[it].book.bookUrl },
+                                title = { if (uiState.isBookLocked(displayBooks[it])) catalogueTitle else displayBooks[it].book.name },
+                                author = { if (uiState.isBookLocked(displayBooks[it])) "" else displayBooks[it].book.author },
+                                onSettled = {}, onOpen = { openArchive(it, false, bookshelfSharedCoverSourceId(sharedCoverGroupId) + "/volume") },
+                                onLongOpen = { openArchive(it, true, bookshelfSharedCoverSourceId(sharedCoverGroupId) + "/volume") },
+                                focusedBook = { archiveCover(it, Modifier.fillMaxSize(), bookshelfSharedCoverSourceId(sharedCoverGroupId) + "/volume", true) },
+                            ) { archiveCover(it, Modifier.fillMaxSize(), null, true) }
+                        }
+                    }
+                }
+            }
+            else if (leadingContent != null) {
                 item(key = BookshelfLeadingItemKey, span = { GridItemSpan(maxLineSpan) }) {
                     leadingContent(diagonalHeight)
                 }
@@ -2217,6 +2402,18 @@ fun BookshelfPage(
                     enabled = canReorderBooks
                 ) { isDragging ->
                     val bookLocked = uiState.isBookLocked(bookUi)
+                    if (discoveryLayout && !isGridMode) {
+                        Wenku8ShelfCatalogueRow(
+                                title = if (bookLocked) catalogueTitle else bookUi.book.name,
+                                author = if (bookLocked) catalogueTitle else bookUi.book.author,
+                                code = "FILE / %03d".format(index + 1),
+                                progress = if (bookLocked) null else bookUi.book.durChapterTitle,
+                                order = index,
+                                onClick = { openArchive(index, false) },
+                                onLongClick = { openArchive(index, true) },
+                        ) { archiveCover(index, it, bookshelfSharedCoverSourceId(sharedCoverGroupId), false) }
+                        return@ReorderableItem
+                    }
                     // 锁定 ⇄ 解锁的过渡在 BookItem 内部完成：封面走模糊深度、文字走占位替换。
                     // 不在这一层整体模糊，是因为整体 blur 会把封面圆角与阴影一起糊掉。
                     BookItem(
@@ -2302,6 +2499,7 @@ fun BookshelfPage(
                 }
             }
         }
+    }
     }
 }
 

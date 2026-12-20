@@ -51,7 +51,7 @@ fun ProvideThemeOverride(
     theme: ThemeOverrideState?,
     content: @Composable () -> Unit,
 ) {
-    if (theme != null) {
+    if (theme != null && !LegadoTheme.isWenku8) {
         ProvideColorSchemeOverride(
             colorScheme = theme.colorScheme,
             seedColor = theme.seedColor,

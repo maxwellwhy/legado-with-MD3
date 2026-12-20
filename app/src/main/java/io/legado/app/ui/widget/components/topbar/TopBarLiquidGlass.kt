@@ -27,8 +27,11 @@ import kotlin.math.tanh
 internal fun Modifier.topBarLiquidGlass(shape: Shape): Modifier {
     val backdrop = LocalTopBarBackdrop.current ?: return this
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
+    val policy = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects()
+    val appearance = io.legado.app.ui.theme.LocalAppUiConfiguration.current.theme
+    val wenku = LegadoTheme.isWenku8
     val containerColor = LegadoTheme.colorScheme.surface.copy(
-        alpha = 0.5f
+        alpha = if (wenku) appearance.wenku8GlassOpacity.coerceIn(0f, 1f) else 0.5f
     )
     val shadowColor = Color.Black.copy(alpha = 0.04f)
     val animationScope = rememberCoroutineScope()
@@ -38,8 +41,8 @@ internal fun Modifier.topBarLiquidGlass(shape: Shape): Modifier {
         shape = { shape },
         effects = {
             vibrancy()
-            blur(12.dp.toPx())
-            lens(24.dp.toPx(), 24.dp.toPx())
+            if (!wenku || policy.blur) blur((if (wenku) appearance.wenku8GlassBlur.coerceIn(0f, 24f) else 12f).dp.toPx())
+            if (!wenku || policy.optics) lens(24.dp.toPx(), 24.dp.toPx())
         },
         highlight = { Highlight.Default },
         shadow = {

@@ -29,6 +29,10 @@ fun PlayerBackground(
     bgMode: Int,
     modifier: Modifier = Modifier,
 ) {
+    if (LegadoTheme.isWenku8) {
+        Box(modifier.fillMaxSize().background(LegadoTheme.colorScheme.background))
+        return
+    }
     when (bgMode) {
         ReadAloudBgMode.Blur -> {
             CoverBlurBackdrop(

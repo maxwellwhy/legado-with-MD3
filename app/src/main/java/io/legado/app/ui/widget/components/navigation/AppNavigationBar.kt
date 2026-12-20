@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.domain.model.settings.customColors
+import io.legado.app.core.designsystem.wenku8.Wenku8Design
+import io.legado.app.core.designsystem.wenku8.Wenku8NavigationBar
+import io.legado.app.core.designsystem.wenku8.Wenku8NavigationItem
 import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
@@ -62,6 +65,10 @@ fun AppNavigationBar(
     content: @Composable RowScope.() -> Unit
 ) {
     val configuration = LocalAppUiConfiguration.current
+    if (configuration.theme.appTheme == Wenku8Design.ThemeValue) {
+        Wenku8NavigationBar(modifier, content)
+        return
+    }
     val themeSettings = configuration.theme
     val isEInkTheme = configuration.isEInkTheme
     val miuixMode = when {
@@ -212,6 +219,14 @@ fun RowScope.AppNavigationBarItem(
         return
     }
     val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
+    if (LocalAppUiConfiguration.current.theme.appTheme == Wenku8Design.ThemeValue) {
+        Wenku8NavigationItem(
+            selected = selected, onClick = onClick, label = labelString,
+            showLabel = m3ShowLabel && (m3AlwaysShowLabel || selected),
+            modifier = modifier, icon = m3Icon,
+        )
+        return
+    }
     val useCustomIconBox =
         useCustomIcon && configuration.appShell.useFloatingBottomBar
 

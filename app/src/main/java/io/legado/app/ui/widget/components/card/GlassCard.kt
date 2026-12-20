@@ -2,6 +2,10 @@ package io.legado.app.ui.widget.components.card
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
+import io.legado.app.core.designsystem.wenku8.effects.archiveReveal
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -106,8 +110,14 @@ private fun BaseCard(
     val themeSettings = uiConfig.theme
     val isEInkTheme = uiConfig.isEInkTheme
     val isTransparent = containerColor == Color.Transparent
-    val resolvedShape = resolveBaseCardShape(cornerRadius)
-    val resolvedBorder = if (themeSettings.overrideBaseCardBorder) {
+    val resolvedShape = if (LegadoTheme.isWenku8) {
+        androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+    } else {
+        resolveBaseCardShape(cornerRadius)
+    }
+    val resolvedBorder = if (LegadoTheme.isWenku8 && !isTransparent) {
+        border ?: BorderStroke(.5.dp, LegadoTheme.colorScheme.outlineVariant)
+    } else if (themeSettings.overrideBaseCardBorder) {
         val configuredColor = if (LegadoTheme.isDark) {
             themeSettings.baseCardBorderColorNight
         } else {
@@ -132,10 +142,14 @@ private fun BaseCard(
     } else {
         null
     }
+    val interactions = remember { MutableInteractionSource() }
     val clickableModifier = if (onClick != null || onLongClick != null) {
         modifier
+            .wenku8Press(interactions)
             .clip(resolvedShape)
             .combinedClickable(
+                interactionSource = interactions,
+                indication = if (LegadoTheme.isWenku8) null else androidx.compose.foundation.LocalIndication.current,
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongClick
             )

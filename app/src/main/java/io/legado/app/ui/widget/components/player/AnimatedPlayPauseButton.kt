@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -49,6 +51,26 @@ fun AnimatedPlayPauseButton(
     /** 图标/加载圈取色；不给就按主题容器色推。浮层上通常传白色。 */
     tint: Color = Color.Unspecified,
 ) {
+    if (LegadoTheme.isWenku8) {
+        val effects = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects()
+        val interaction = remember { MutableInteractionSource() }
+        val progress by androidx.compose.animation.core.animateFloatAsState(
+            if (isPlaying) 1f else 0f,
+            tween(if (effects.motion) 120 else 0), label = "archive-play-pause")
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+        val foreground = if (tint != Color.Unspecified) tint else LegadoTheme.colorScheme.onSurface
+        Box(modifier.size(72.dp).wenku8Press(interaction).clip(shape)
+            .then(if (showContainer) Modifier.background(LegadoTheme.colorScheme.surfaceContainerHigh) else Modifier)
+            .semantics { this.contentDescription = contentDescription }
+            .combinedClickable(interactionSource = interaction, indication = null, role = Role.Button,
+                onLongClick = onLongClick, onClick = onClick), contentAlignment = Alignment.Center) {
+            if (isLoading) io.legado.app.core.designsystem.wenku8.chrome.Wenku8Loading(Modifier.size(28.dp))
+            else Canvas(Modifier.size(36.dp)) {
+                rotate(90f * progress) { drawPath(playPauseIconPath(size.minDimension / 24f, progress), foreground) }
+            }
+        }
+        return
+    }
     val transition = updateTransition(targetState = isPlaying, label = "PlayerPlayPause")
     val morphProgress by transition.animateFloat(
         transitionSpec = { tween(durationMillis = 300, easing = FastOutSlowInEasing) },

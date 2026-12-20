@@ -190,6 +190,7 @@ fun ExploreScreen(
                 return@Box
             }
 
+            io.legado.app.core.designsystem.wenku8.effects.Wenku8RevealScope(Unit) {
             FastScrollLazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -269,6 +270,7 @@ fun ExploreScreen(
                     }
                 }
             }
+    }
 
             TopFloatingStickyItem(
                 item = stickyHeaderSource,

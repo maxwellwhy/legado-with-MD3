@@ -48,7 +48,7 @@ fun ReaderMenuActionSquare(
             .fillMaxWidth()
             .aspectRatio(1f)
             .alpha(if (enabled) 1f else 0.38f)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(if (LegadoTheme.isWenku8) 4.dp else 16.dp))
             .background(
                 if (selected) LegadoTheme.colorScheme.secondaryContainer
                 else LegadoTheme.colorScheme.surfaceContainerLow

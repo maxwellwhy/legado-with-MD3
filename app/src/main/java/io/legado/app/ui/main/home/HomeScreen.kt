@@ -305,6 +305,16 @@ fun HomeRouteScreen(
             }
         }
     }
+    val readingDataImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let { viewModel.onIntent(HomeIntent.ReadingDataFileSelected(it.toString(), true)) }
+    }
+    val readingDataExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        uri?.let { viewModel.onIntent(HomeIntent.ReadingDataFileSelected(it.toString(), false)) }
+    }
     val restoreFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -316,6 +326,8 @@ fun HomeRouteScreen(
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
+                HomeEffect.SelectReadingDataImport -> readingDataImportLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                HomeEffect.SelectReadingDataExport -> readingDataExportLauncher.launch("AzukiReader-reading-data-${System.currentTimeMillis()}.json")
                 is HomeEffect.OpenBook -> onOpenBook(effect.book)
                 HomeEffect.OpenBackupSettings -> onOpenBackupSettings()
                 is HomeEffect.SelectBackupDirectory -> {
@@ -503,6 +515,14 @@ fun HomeScreen(
                             "dashboard_settings",
                             stringResource(R.string.home_dashboard_settings),
                         ),
+                        AppAction(
+                            "reading_data_import",
+                            stringResource(R.string.reading_data_import),
+                        ),
+                        AppAction(
+                            "reading_data_export",
+                            stringResource(R.string.reading_data_export),
+                        ),
                     ),
                 ),
                 AppActionGroup(
@@ -520,6 +540,8 @@ fun HomeScreen(
                 when {
                     id == "dashboard_settings" ->
                         onIntent(HomeIntent.DashboardSettingsClick)
+                    id == "reading_data_import" -> onIntent(HomeIntent.ImportReadingData)
+                    id == "reading_data_export" -> onIntent(HomeIntent.ExportReadingData)
                     id.startsWith("page:") -> {
                         val index = id.removePrefix("page:").toIntOrNull()
                         if (index != null && index in selectedSets.indices) {

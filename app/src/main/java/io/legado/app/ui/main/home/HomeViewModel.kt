@@ -37,7 +37,11 @@ class HomeViewModel(
     private val webDavBackupUseCase: WebDavBackupUseCase,
     private val backupRestoreUseCase: BackupRestoreUseCase,
     private val backupSettingsGateway: BackupSettingsGateway,
+    private val readingDataGateway: io.legado.app.domain.gateway.ReadingDataGateway,
 ) : ViewModel() {
+
+    private data class ReadingDataState(val busy: Boolean = false, val message: Int? = null)
+    private val _readingDataState = MutableStateFlow(ReadingDataState())
 
     private val _backupState = MutableStateFlow(HomeBackupState())
     private val _activeDialog = MutableStateFlow<HomeDialog?>(null)
@@ -60,12 +64,16 @@ class HomeViewModel(
         _backupState,
         _activeDialog,
         _activeSheet,
-        homeDashboardUseCase.observeHeaderStyle(),
-    ) { dashboardData, backup, dialog, sheet, headerStyle ->
+        combine(_readingDataState, homeDashboardUseCase.observeHeaderStyle()) { readingData, headerStyle ->
+            readingData to headerStyle
+        },
+    ) { dashboardData, backup, dialog, sheet, (readingData, headerStyle) ->
         val (dashboard, selectedSourceUrl, visibleSections) = dashboardData
         val recentBooks = dashboard.recentBooks.take(7)
         HomeUiState(
             totalReadBooks = dashboard.totalReadBooks,
+            isReadingDataBusy = readingData.busy,
+            readingDataMessage = readingData.message,
             totalReadTimeMillis = dashboard.totalReadTimeMillis,
             todayReadTimeMillis = dashboard.todayReadTimeMillis,
             dailyGoalMinutes = dashboard.dailyGoalMinutes,
@@ -122,6 +130,14 @@ class HomeViewModel(
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
+            HomeIntent.ImportReadingData -> if (!_readingDataState.value.busy) {
+                _effects.tryEmit(HomeEffect.SelectReadingDataImport)
+            }
+            HomeIntent.ExportReadingData -> if (!_readingDataState.value.busy) {
+                _effects.tryEmit(HomeEffect.SelectReadingDataExport)
+            }
+            is HomeIntent.ReadingDataFileSelected -> transferReadingData(intent.uri, intent.importing)
+            HomeIntent.RecentBookClick -> openRecentBook()
             is HomeIntent.RecentHistoryBookClick -> openBook(intent.bookUrl)
             is HomeIntent.SelectSourceSet -> selectSourceSet(intent.sourceUrl)
             HomeIntent.DashboardSettingsClick -> {
@@ -175,6 +191,31 @@ class HomeViewModel(
             HomeIntent.DismissDialog -> _activeDialog.value = null
             HomeIntent.DismissSheet -> _activeSheet.value = null
         }
+    }
+
+    private fun transferReadingData(uri: String, importing: Boolean) {
+        if (_readingDataState.value.busy) return
+        _readingDataState.value = ReadingDataState(busy = true)
+        viewModelScope.launch {
+            try {
+                if (importing) readingDataGateway.importData(uri) else readingDataGateway.exportData(uri)
+                _readingDataState.value = ReadingDataState(message = if (importing)
+                    R.string.reading_data_imported else R.string.reading_data_exported)
+                _readingDataState.value.message?.let { _effects.emit(HomeEffect.ShowMessage(it)) }
+            } catch (cancelled: CancellationException) {
+                _readingDataState.value = ReadingDataState()
+                throw cancelled
+            } catch (_: Exception) {
+                _readingDataState.value = ReadingDataState(message = if (importing)
+                    R.string.reading_data_import_failed else R.string.reading_data_export_failed)
+                _readingDataState.value.message?.let { _effects.emit(HomeEffect.ShowMessage(it)) }
+            }
+        }
+    }
+
+    private fun openRecentBook() {
+        val bookUrl = uiState.value.recentBook?.bookUrl ?: return
+        openBook(bookUrl)
     }
 
     private fun openBook(bookUrl: String) {
@@ -394,6 +435,7 @@ class HomeViewModel(
         origin = origin,
         coverPath = coverPath,
         chapterTitle = chapterTitle,
+        chapterIndex = chapterIndex,
         chapterProgress = chapterProgress,
     )
 }

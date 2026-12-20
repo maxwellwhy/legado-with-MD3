@@ -15,6 +15,8 @@ import kotlinx.collections.immutable.toImmutableSet
 @Stable
 data class HomeUiState(
     val totalReadBooks: Int = 0,
+    val isReadingDataBusy: Boolean = false,
+    @param:StringRes val readingDataMessage: Int? = null,
     val totalReadTimeMillis: Long = 0L,
     val todayReadTimeMillis: Long = 0L,
     val dailyGoalMinutes: Int = DEFAULT_DAILY_READING_GOAL_MINUTES,
@@ -45,6 +47,7 @@ data class HomeRecentBookUi(
     val coverPath: String?,
     val chapterTitle: String?,
     val chapterProgress: Float?,
+    val chapterIndex: Int? = null,
 )
 
 @Stable
@@ -54,6 +57,10 @@ data class HomeBackupUi(
 )
 
 sealed interface HomeIntent {
+    data object ImportReadingData : HomeIntent
+    data object ExportReadingData : HomeIntent
+    data class ReadingDataFileSelected(val uri: String, val importing: Boolean) : HomeIntent
+    data object RecentBookClick : HomeIntent
     data class RecentHistoryBookClick(val bookUrl: String) : HomeIntent
     data class SelectSourceSet(val sourceUrl: String) : HomeIntent
     data object DashboardSettingsClick : HomeIntent
@@ -83,6 +90,8 @@ sealed interface HomeIntent {
 }
 
 sealed interface HomeEffect {
+    data object SelectReadingDataImport : HomeEffect
+    data object SelectReadingDataExport : HomeEffect
     data class OpenBook(val book: Book) : HomeEffect
     data object OpenBackupSettings : HomeEffect
     data class SelectBackupDirectory(

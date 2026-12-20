@@ -16,6 +16,7 @@ object ThemeResolver {
     private const val MATERIAL_VERSION_EXPRESSIVE = "material3Expressive"
 
     private val appThemeModes = mapOf(
+        "wenku8" to AppThemeMode.Wenku8,
         "0" to AppThemeMode.Dynamic,
         "1" to AppThemeMode.GR,
         "2" to AppThemeMode.Lemon,

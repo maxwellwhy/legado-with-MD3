@@ -32,7 +32,8 @@ fun BookmarkEditSheet(
     bookmark: Bookmark,
     onDismiss: () -> Unit,
     onSave: (Bookmark) -> Unit,
-    onDelete: (Bookmark) -> Unit
+    onDelete: (Bookmark) -> Unit,
+    allowDelete: Boolean = true,
 ) {
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var bookText by remember(bookmark) { mutableStateOf(bookmark.bookText) }
@@ -42,11 +43,11 @@ fun BookmarkEditSheet(
         show = show,
         onDismissRequest = onDismiss,
         title = bookmark.chapterName,
-        startSheetAction = SheetAction(
+        startSheetAction = if (allowDelete) SheetAction(
             onClick = { showDeleteConfirmDialog = true },
             icon = AppIcons.Delete,
             contentDescription = stringResource(R.string.delete),
-        ),
+        ) else null,
         endSheetAction = SheetAction(
             onClick = {
                 val newBookmark = bookmark.apply {

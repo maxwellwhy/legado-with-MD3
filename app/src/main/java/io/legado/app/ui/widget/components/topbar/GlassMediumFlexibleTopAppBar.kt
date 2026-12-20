@@ -56,9 +56,16 @@ fun GlassMediumFlexibleTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     isContentScrolled: Boolean? = null,
     compactMiuixActions: Boolean = false,
-    bottomContent: @Composable (ColumnScope.() -> Unit)? = null
+    bottomContent: @Composable (ColumnScope.() -> Unit)? = null,
+    archiveCode: String? = null,
 ) {
 
+    if (LocalAppUiConfiguration.current.theme.appTheme == "wenku8") {
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8TopBar(
+            title, modifier, subtitle, navigationIcon, actions, bottomContent, archiveCode,
+        )
+        return
+    }
     val hazeState = LocalHazeState.current
     val themeSettings = LocalAppUiConfiguration.current.theme
     val composeEngine = LegadoTheme.composeEngine
@@ -233,7 +240,10 @@ object GlassTopAppBarDefaults {
         val configuration = LocalAppUiConfiguration.current
         val composeEngine = ThemeResolver.resolveComposeEngine(configuration.appShell.composeEngine)
 
-        return if (composeEngine == ComposeEngine.Oxygen && configuration.theme.useFlexibleTopAppBar) {
+        return if (configuration.theme.appTheme == "wenku8") {
+            val behavior = TopAppBarDefaults.pinnedScrollBehavior()
+            remember(behavior) { M3GlassScrollBehavior(behavior) }
+        } else if (composeEngine == ComposeEngine.Oxygen && configuration.theme.useFlexibleTopAppBar) {
             val state = io.oxygenx.ui.navigation.rememberTopAppBarState()
             remember(state) { OxygenGlassScrollBehavior(state) }
         } else if (composeEngine == ComposeEngine.Miuix) {

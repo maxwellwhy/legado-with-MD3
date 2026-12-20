@@ -13,6 +13,10 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator as MiuixInfinitePro
 fun AppContainedLoadingIndicator(
     modifier: Modifier = Modifier,
 ) {
+    if (io.legado.app.ui.theme.LegadoTheme.isWenku8) {
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8Loading(modifier)
+        return
+    }
     when (composeEngine) {
         ComposeEngine.Oxygen -> {
             io.oxygenx.material3.ProvideMaterial3Content {

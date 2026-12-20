@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.core.designsystem.wenku8.effects.archiveReveal
 
 @Composable
 fun AppText(
@@ -52,7 +53,7 @@ fun AppText(
 
     BasicText(
         text = text,
-        modifier = modifier,
+        modifier = modifier.archiveReveal(start = .08f, end = .72f),
         style = baseStyle.merge(
             color = finalTextColor,
             fontSize = fontSize,
@@ -108,7 +109,7 @@ fun AppText(
 
     BasicText(
         text = text,
-        modifier = modifier,
+        modifier = modifier.archiveReveal(start = .08f, end = .72f),
         style = baseStyle.merge(
             color = finalTextColor,
             fontSize = fontSize,

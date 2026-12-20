@@ -1,6 +1,8 @@
 package io.legado.app.ui.widget.components.reader
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import io.legado.app.core.designsystem.wenku8.chrome.Wenku8Motion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,8 +62,8 @@ fun BoxScope.ReaderMenuAnimatedTop(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+        enter = slideInVertically(tween(420, easing = Wenku8Motion.Ease), initialOffsetY = { -it }),
+        exit = slideOutVertically(tween(320, easing = Wenku8Motion.Retract), targetOffsetY = { -it }),
         modifier = Modifier.align(Alignment.TopCenter),
         content = { content() },
     )
@@ -74,8 +76,8 @@ fun BoxScope.ReaderMenuAnimatedBottom(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        enter = slideInVertically(tween(420, easing = Wenku8Motion.Ease), initialOffsetY = { it }),
+        exit = slideOutVertically(tween(320, easing = Wenku8Motion.Retract), targetOffsetY = { it }),
         modifier = Modifier.align(Alignment.BottomCenter),
         content = { content() },
     )
@@ -96,7 +98,7 @@ fun DefaultReaderMenuBottomSurface(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(if (LegadoTheme.isWenku8) 12.dp else 32.dp),
         color = LegadoTheme.colorScheme.surfaceContainerHigh,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,

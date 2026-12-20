@@ -44,6 +44,7 @@ import com.itos.coui.menu.CouiMenuDefaults
 import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.ProvideAppContentColor
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import io.legado.app.ui.widget.components.icon.AppIcon
@@ -67,6 +68,27 @@ fun RoundDropdownMenuItem(
 ) {
     val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val hasCustomContentColor = color != Color.Unspecified
+
+    if (LegadoTheme.isWenku8) {
+        val foreground = (if (hasCustomContentColor) color
+            else if (isSelected) LegadoTheme.colorScheme.primary
+            else LegadoTheme.colorScheme.onSurface).let { if (enabled) it else it.copy(alpha = .38f) }
+        Row(modifier.fillMaxWidth().wenku8Press(interaction)
+            .background(if (isSelected) foreground.copy(alpha = .06f) else Color.Transparent)
+            .semantics { selected = isSelected }
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .heightIn(min = 48.dp).widthIn(min = 120.dp).padding(contentPadding),
+            verticalAlignment = Alignment.CenterVertically) {
+            ProvideAppContentColor(foreground) {
+                if (leadingIcon != null) { leadingIcon(); Spacer(Modifier.width(12.dp)) }
+                Text(text, Modifier.weight(1f), style = LegadoTheme.typography.labelLarge,
+                    color = foreground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (trailingIcon != null) { Spacer(Modifier.width(8.dp)); trailingIcon() }
+                else if (isSelected) { Spacer(Modifier.width(8.dp)); AppIcon(Icons.Default.Check, null, Modifier.size(18.dp), tint = foreground) }
+            }
+        }
+        return
+    }
 
     when (LegadoTheme.composeEngine) {
         ComposeEngine.Oxygen -> {

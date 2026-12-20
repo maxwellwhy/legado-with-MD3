@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import io.legado.app.domain.model.settings.customColors
+import io.legado.app.core.designsystem.wenku8.Wenku8Design
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
@@ -326,8 +327,9 @@ fun MaterialThemeWrapper(
     val themeSettings = LocalAppUiConfiguration.current.theme
     val darkTheme = themeColors.isDark
     val colorScheme = themeColors.colorScheme
-    
-    val materialTypography = remember(customFontFamily) {
+    val isWenku8 = themeSettings.appTheme == Wenku8Design.ThemeValue
+
+    val materialTypography = remember(customFontFamily, isWenku8) {
         val base = Typography()
         if (customFontFamily != null) {
             base.copy(
@@ -349,14 +351,18 @@ fun MaterialThemeWrapper(
         }
     }
 
+    val resolvedTypography = remember(materialTypography, isWenku8, customFontFamily) {
+        if (isWenku8) Wenku8Design.typography(materialTypography, customFontFamily)
+        else materialTypography
+    }
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = materialTypography,
-        motionScheme = MotionScheme.expressive(),
-        shapes = Shapes()
+        typography = resolvedTypography,
+        motionScheme = if (isWenku8) io.legado.app.core.designsystem.wenku8.effects.Wenku8MotionScheme else MotionScheme.expressive(),
+        shapes = if (isWenku8) Wenku8Design.shapes else Shapes()
     ) {
-        val legadoTypography = remember(materialTypography, customFontFamily) {
-            materialTypography.toLegadoTypography().withFont(customFontFamily)
+        val legadoTypography = remember(resolvedTypography, customFontFamily) {
+            resolvedTypography.toLegadoTypography().withFont(customFontFamily)
         }
         val surfaceInput = themeSettings.bookInfoInputColor
             .takeIf { it != 0 }

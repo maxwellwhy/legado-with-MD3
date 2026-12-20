@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -29,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,7 +48,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Item as CouiItem
@@ -57,6 +66,7 @@ import io.legado.app.ui.widget.components.menu.AppChoiceOption
 import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.collections.immutable.ImmutableList
 import ui.feice.mochi.list.mochiListDivider
+import androidx.compose.material3.MaterialTheme
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -137,7 +147,7 @@ fun SettingItem(
         }
     }
     val hasAction = onClick != null || onLongClick != null || hasChoiceMenu || isExpandable
-    val interactionSource = if (isCoui && hasAction) remember { MutableInteractionSource() } else null
+    val interactionSource = if ((isCoui || LegadoTheme.isWenku8) && hasAction) remember { MutableInteractionSource() } else null
     val rowModifier = Modifier
         .semantics(mergeDescendants = !isCoui || hasAction) {
             semanticRole?.let { role = it }
@@ -147,13 +157,13 @@ fun SettingItem(
             }
             if (!enabled) disabled()
         }
-        .then(if (interactionSource != null) {
+        .then(if (isCoui && interactionSource != null) {
             Modifier.couiButtonFeedback(interactionSource = interactionSource, enabled = enabled, list = true)
         } else Modifier)
         .then(if (interactive && (!isCoui || hasAction)) {
             Modifier.combinedClickable(
                 interactionSource = interactionSource,
-                indication = if (isCoui) null else LocalIndication.current,
+                indication = if (isCoui || LegadoTheme.isWenku8) null else LocalIndication.current,
                 enabled = enabled,
                 role = semanticRole,
                 onClick = {
@@ -177,9 +187,11 @@ fun SettingItem(
                 if (enabled) couiColors.summary else couiColors.disabled
             } else LegadoTheme.colorScheme.onSurfaceVariant
             if (painter != null) {
-                Icon(painter = painter, contentDescription = null, tint = tint)
+                Icon(painter = painter, contentDescription = null, tint = tint,
+                    modifier = if (LegadoTheme.isWenku8) Modifier.size(21.dp) else Modifier)
             } else if (imageVector != null) {
-                Icon(imageVector = imageVector, contentDescription = null, tint = tint)
+                Icon(imageVector = imageVector, contentDescription = null, tint = tint,
+                    modifier = if (LegadoTheme.isWenku8) Modifier.size(21.dp) else Modifier)
             }
         }
     } else null
@@ -189,7 +201,8 @@ fun SettingItem(
                 description?.let {
                     AppText(
                         it,
-                        style = if (isCoui) rememberCouiTextStyle(CouiTextKind.ItemSummary)
+                        style = if (LegadoTheme.isWenku8) MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 19.sp)
+                        else if (isCoui) rememberCouiTextStyle(CouiTextKind.ItemSummary)
                         else LegadoTheme.typography.bodySmallEmphasized,
                         fontFamily = if (isCoui) LegadoTheme.typography.bodySmallEmphasized.fontFamily else null,
                         color = if (couiColors != null) {
@@ -238,7 +251,8 @@ fun SettingItem(
     val titleContent: @Composable () -> Unit = {
         AppText(
             text = title,
-            style = if (isCoui) rememberCouiTextStyle(CouiTextKind.ItemTitle)
+            style = if (LegadoTheme.isWenku8) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+            else if (isCoui) rememberCouiTextStyle(CouiTextKind.ItemTitle)
             else LegadoTheme.typography.titleMedium,
             fontFamily = if (isCoui) LegadoTheme.typography.titleMedium.fontFamily else null,
             color = if (couiColors != null) {
@@ -250,17 +264,33 @@ fun SettingItem(
     SettingCard(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (LegadoTheme.isWenku8 && interactionSource != null) Modifier.wenku8Press(interactionSource) else Modifier)
             .then(
                 if (mochiGrouped) Modifier.mochiListDivider(if (painter != null || imageVector != null) 56.dp else 16.dp)
                 else Modifier
             ),
         cornerRadius = cornerRadius,
         colors = CardDefaults.cardColors(
-            containerColor = color ?: if (grouped) Color.Transparent else LegadoTheme.colorScheme.surfaceContainerLow
+            containerColor = color ?: if (LegadoTheme.isWenku8) MaterialTheme.colorScheme.surface
+                else if (grouped) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow
         ),
     ) {
         Column {
-            if (isCoui) {
+            if (LegadoTheme.isWenku8) {
+                Row(
+                    rowModifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .alpha(if (enabled) 1f else .45f).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    leading?.let { it(); Spacer(Modifier.width(12.dp)) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        titleContent()
+                        supporting?.invoke()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                }
+            } else if (isCoui) {
                 CouiItem(
                     modifier = rowModifier,
                     icon = leading,

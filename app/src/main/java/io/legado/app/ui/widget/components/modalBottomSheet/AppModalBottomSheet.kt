@@ -345,7 +345,7 @@ fun AppModalBottomSheet(
                                 }
                             }
                             .let { contentModifier ->
-                                if (animateContentSize) contentModifier.animateContentSize() else contentModifier
+                                if (animateContentSize) contentModifier.animateContentSize(androidx.compose.animation.core.tween(420)) else contentModifier
                             },
                     ) {
                         currentSheetContent()
@@ -399,14 +399,14 @@ fun AppModalBottomSheet(
 
                 MaterialExpressiveTheme(
                     colorScheme = colorScheme,
-                    typography = Typography(),
-                    motionScheme = MotionScheme.expressive(),
-                    shapes = Shapes()
+                    typography = androidx.compose.material3.MaterialTheme.typography,
+                    motionScheme = if (LegadoTheme.isWenku8) io.legado.app.core.designsystem.wenku8.effects.Wenku8MotionScheme else MotionScheme.expressive(),
+                    shapes = androidx.compose.material3.MaterialTheme.shapes
                 ) {
                     ModalBottomSheet(
                         onDismissRequest = onDismissRequest,
                         sheetState = sheetState,
-                        shape = if (isMochi) MochiModalTopShape else BottomSheetDefaults.ExpandedShape,
+                        shape = if (LegadoTheme.isWenku8) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp) else if (isMochi) MochiModalTopShape else BottomSheetDefaults.ExpandedShape,
                         containerColor = sheetContainerColor,
                         contentColor = sheetContentColor,
                         dragHandle = {

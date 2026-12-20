@@ -113,7 +113,13 @@ fun AppPullToRefresh(
                 state = state,
                 enabled = actualEnabled,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    if (io.legado.app.ui.theme.LegadoTheme.isWenku8) {
+                        if (isRefreshing || state.distanceFraction > 0f) {
+                            io.legado.app.core.designsystem.wenku8.chrome.Wenku8Loading(
+                                Modifier.padding(top = topPadding + 12.dp).align(Alignment.TopCenter),
+                                if (isRefreshing) null else state.distanceFraction.coerceIn(0f, 1f))
+                        }
+                    } else PullToRefreshDefaults.LoadingIndicator(
                         state = state,
                         isRefreshing = isRefreshing,
                         modifier = Modifier

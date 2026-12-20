@@ -7,6 +7,11 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.core.spring
+import io.legado.app.core.designsystem.wenku8.effects.wenku8CoverBounds
+import io.legado.app.core.designsystem.wenku8.effects.wenku8PaperFlight
+import io.legado.app.core.designsystem.wenku8.effects.wenku8CoverArrival
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -130,6 +135,7 @@ fun BookCoverImage(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     requestBuilder: ImageRequest.Builder.() -> Unit = {},
     onImageAspectRatio: ((Float) -> Unit)? = null,
+    blankWhileLoading: Boolean = false,
     onImageLoaded: ((Image) -> Unit)? = null,
     builtInFallback: (@Composable BoxScope.() -> Unit)? = null,
 ) {
@@ -169,7 +175,7 @@ fun BookCoverImage(
     }
 
     val isUsingDefaultCover = finalPath == null || onlineCoverLoadFailed
-    val showLoadingDefault = sharedCoverKey == null && !isOnlineCoverLoaded
+    val showLoadingDefault = !blankWhileLoading && sharedCoverKey == null && !isOnlineCoverLoaded
     val showCustomDefault = hasCustomDefault &&
         !isOnlineCoverLoaded &&
         (isUsingDefaultCover || showLoadingDefault)
@@ -186,6 +192,8 @@ fun BookCoverImage(
                     Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(sharedCoverKey),
                         animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = if (LegadoTheme.isWenku8) wenku8CoverBounds(io.legado.app.core.designsystem.wenku8.effects.LocalWenku8Returning.current)
+                            else BoundsTransform { _, _ -> spring() },
                     )
                 } else {
                     Modifier
@@ -251,7 +259,9 @@ fun BookCoverImage(
                 contentDescription = null,
                 imageLoader = koinInject(),
                 contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(if (blankWhileLoading) Modifier else
+                    Modifier.wenku8CoverArrival(finalPath,
+                        ready = isOnlineCoverLoaded, shared = sharedCoverKey != null)),
                 onSuccess = { state ->
                     val intrinsicSize = state.painter.intrinsicSize
                     val aspectRatio = intrinsicSize.width / intrinsicSize.height
@@ -324,6 +334,8 @@ fun CoilBookCover(
     showBadgeDot: Boolean = false,
     leftBottomText: String? = null,
     onImageAspectRatio: ((Float) -> Unit)? = null,
+    /** Archive volumes keep their paper face until the real cover is ready. */
+    blankWhileLoading: Boolean = false,
     coverShadow: Shadow? = null,
     onImageLoaded: ((Image) -> Unit)? = null,
     /** Replaces the built-in icon and text while retaining user-configured default cover art. */
@@ -401,21 +413,24 @@ fun CoilBookCover(
                         Modifier.sharedBounds(
                             sharedContentState = rememberSharedContentState(sharedCoverKey),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = if (LegadoTheme.isWenku8) wenku8CoverBounds(io.legado.app.core.designsystem.wenku8.effects.LocalWenku8Returning.current)
+                                else BoundsTransform { _, _ -> spring() },
                             clipInOverlayDuringTransition = OverlayClip(shape)
                         )
                     } else Modifier
                 }
             )
+            .wenku8PaperFlight(animatedVisibilityScope)
             .then(
                 when {
-                    coverShadow != null -> Modifier.dropShadow(shape, coverShadow)
-                    coverSettings.showShadow -> Modifier.shadow(4.dp, shape)
+                    coverShadow != null && !blankWhileLoading -> Modifier.dropShadow(shape, coverShadow)
+                    coverSettings.showShadow && !blankWhileLoading -> Modifier.shadow(4.dp, shape)
                     else -> Modifier
                 }
             )
             .background(
                 if (!hasCustomDefault && !isOnlineCoverLoaded) {
-                    LegadoTheme.colorScheme.surfaceContainerLow
+                    if (blankWhileLoading) MaterialTheme.colorScheme.surfaceContainer else LegadoTheme.colorScheme.surfaceContainerLow
                 } else Color.Transparent,
                 shape
             )
@@ -433,6 +448,7 @@ fun CoilBookCover(
             preferCache = preferCache,
             ignoreUseDefaultCover = ignoreUseDefaultCover,
             showLoadingPlaceholder = showLoadingPlaceholder,
+            blankWhileLoading = blankWhileLoading,
             onImageAspectRatio = onImageAspectRatio,
             onImageLoaded = onImageLoaded,
             onSuccess = {

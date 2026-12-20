@@ -26,6 +26,7 @@
         <item>标签</item>
         <item>隐藏标签</item>
         <item>文件夹</item>
+        <item>@string/wenku8_drawer_layout</item>
     </string-array>
 
     <string-array name="text_suffix">
@@ -174,6 +175,7 @@
         <item>乐队</item>
         <item>自定义</item>
         <item>透明</item>
+        <item>@string/wenku8_theme_name</item>
     </string-array>
 
     <string-array name="tabletInterface">

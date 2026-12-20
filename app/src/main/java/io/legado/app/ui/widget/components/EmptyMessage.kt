@@ -44,6 +44,21 @@ fun EmptyMessage(
     faceTextSize: TextUnit = 32.sp,
     onFaceClick: (() -> Unit)? = null
 ) {
+    if (LegadoTheme.isWenku8) {
+        Column(modifier.wrapContentSize().padding(22.dp).widthIn(max = 320.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            io.legado.app.core.designsystem.wenku8.chrome.Wenku8ArchiveSection(
+                stringResource(if (isLoading) io.legado.app.R.string.loading else io.legado.app.R.string.wenku8_empty_archive),
+                if (isLoading) "ARCHIVE / …" else "ARCHIVE / 000")
+            if (isLoading) io.legado.app.core.designsystem.wenku8.chrome.Wenku8Loading()
+            io.legado.app.ui.widget.components.text.AppText(message,
+                style = LegadoTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            if (buttonText != null && onButtonClick != null) SmallTonalButton(
+                onClick = onButtonClick, text = buttonText, icon = buttonImageVector)
+        }
+        return
+    }
     var currentFace by remember { mutableStateOf(faces.random()) }
 
     Column(

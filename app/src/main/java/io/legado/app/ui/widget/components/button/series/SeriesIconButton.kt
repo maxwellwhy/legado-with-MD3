@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.text.AppText
@@ -135,6 +136,7 @@ internal fun SeriesButton(
         modifier = Modifier
             .then(if (enforceMinimumInteractiveSize) Modifier.minimumInteractiveComponentSize() else Modifier)
             .then(modifier)
+            .wenku8Press(interactionSource)
             .then(if (size != null) Modifier.size(size) else Modifier)
             .then(if (clipToShape) Modifier.clip(shape) else Modifier)
             .background(containerColor, shape)
@@ -143,7 +145,7 @@ internal fun SeriesButton(
                 if (onClick != null) {
                     Modifier.combinedClickable(
                         interactionSource = interactionSource,
-                        indication = indication,
+                        indication = if (LegadoTheme.isWenku8) null else indication,
                         enabled = enabled,
                         role = Role.Button,
                         onLongClickLabel = onLongClickLabel,

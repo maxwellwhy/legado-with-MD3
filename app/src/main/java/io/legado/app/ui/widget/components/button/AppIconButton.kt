@@ -8,6 +8,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -36,6 +38,7 @@ fun AppIconButton(
     content: @Composable () -> Unit
 ) {
 
+    val interactions = interactionSource ?: remember { MutableInteractionSource() }
     when (LegadoTheme.composeEngine) {
         ComposeEngine.Oxygen -> {
             io.oxygenx.material3.ProvideMaterial3Content {
@@ -65,10 +68,10 @@ fun AppIconButton(
         ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> {
             IconButton(
                 onClick = onClick,
-                modifier = modifier,
+                modifier = modifier.wenku8Press(interactions),
                 enabled = enabled,
                 colors = colors,
-                interactionSource = interactionSource,
+                interactionSource = interactions,
                 shape = shape,
                 content = content
             )

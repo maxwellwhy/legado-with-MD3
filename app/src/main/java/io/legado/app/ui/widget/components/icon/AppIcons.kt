@@ -1,5 +1,7 @@
 package io.legado.app.ui.widget.components.icon
 
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -428,6 +430,7 @@ object AppIcons {
                     Icons.AutoMirrored.Outlined.LibraryBooks
                 }
 
+                MainDestination.Bookmarks -> if (selected) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder
                 MainDestination.Explore -> if (selected) Icons.Default.Explore else Icons.Outlined.Explore
                 MainDestination.Rss -> if (selected) Icons.Default.RssFeed else Icons.Outlined.RssFeed
                 MainDestination.My -> if (selected) Icons.Default.Person else Icons.Outlined.Person

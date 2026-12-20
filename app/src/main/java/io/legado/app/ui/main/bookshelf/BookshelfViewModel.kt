@@ -485,7 +485,8 @@ class BookshelfViewModel(
         val allBookCount = data.allBookCount
         val markers = data.markers
 
-        if (bookGroupStyle !in 2..3) {
+        // The drawer renders group labels only; do not load cover previews for every group.
+        if (bookGroupStyle != 2) {
             flowOf(GroupPreviewState(persistentMapOf(), persistentMapOf(), allBookCount))
         } else if (groups.isEmpty()) {
             flowOf(GroupPreviewState(persistentMapOf(), persistentMapOf(), allBookCount))
@@ -1051,7 +1052,7 @@ class BookshelfViewModel(
         val baseTitle = when {
             isSearchMode && bookGroupStyle == 0 -> bookshelfTitle
             isSearchMode -> currentGroupName ?: bookshelfTitle
-            bookGroupStyle == 1 -> currentGroupName ?: bookshelfTitle
+            bookGroupStyle == 1 || bookGroupStyle == 3 -> currentGroupName ?: bookshelfTitle
             bookGroupStyle == 2 -> if (isInFolderRoot) {
                 bookshelfTitle
             } else {
@@ -1164,7 +1165,8 @@ class BookshelfViewModel(
         } else if (bookGroupStyle != 2) {
             isInFolderRootFlow.value = false
         }
-        clearSelection()
+        // Tab/hidden-tab/drawer are presentations of the same selected group.
+        if (bookGroupStyle == 2 || previousStyle == 2) clearSelection()
         clearDragState()
     }
 

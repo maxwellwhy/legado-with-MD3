@@ -221,9 +221,9 @@ fun RoundDropdownMenu(
                 ProvideAppDensity {
                     MaterialExpressiveTheme(
                         colorScheme = colorScheme,
-                        typography = Typography(),
-                        motionScheme = MotionScheme.expressive(),
-                        shapes = Shapes()
+                        typography = MaterialTheme.typography,
+                        motionScheme = if (LegadoTheme.isWenku8) io.legado.app.core.designsystem.wenku8.effects.Wenku8MotionScheme else MotionScheme.expressive(),
+                        shapes = MaterialTheme.shapes
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(verticalSpacing)
@@ -311,9 +311,9 @@ fun RoundDropdownMenuLazy(
                 ProvideAppDensity {
                     MaterialExpressiveTheme(
                         colorScheme = colorScheme,
-                        typography = Typography(),
-                        motionScheme = MotionScheme.expressive(),
-                        shapes = Shapes()
+                        typography = MaterialTheme.typography,
+                        motionScheme = if (LegadoTheme.isWenku8) io.legado.app.core.designsystem.wenku8.effects.Wenku8MotionScheme else MotionScheme.expressive(),
+                        shapes = MaterialTheme.shapes
                     ) {
                         LazyMenuViewport(menuWidth, viewportHeight) {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(verticalSpacing)) {
@@ -334,7 +334,7 @@ private fun defaultRoundDropdownShape(): Shape =
 
 @Composable
 private fun defaultRoundDropdownSpacing(): Dp =
-    if (LegadoTheme.composeEngine == ComposeEngine.Coui) 0.dp else 8.dp
+    if (LegadoTheme.isWenku8 || LegadoTheme.composeEngine == ComposeEngine.Coui) 0.dp else 8.dp
 
 // Popup containers may query intrinsic sizes. Answer at the viewport boundary rather than
 // forwarding those queries to LazyColumn's SubcomposeLayout. Actual height can still shrink

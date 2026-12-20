@@ -218,7 +218,7 @@ fun AppTextField(
                 lineLimits = lineLimits,
                 onTextLayout = onTextLayout,
                 scrollState = scrollState,
-                shape = shape,
+                shape = if (LegadoTheme.isWenku8) androidx.compose.foundation.shape.RoundedCornerShape(4.dp) else shape,
                 colors = resolvedColors,
                 contentPadding = resolvedContentPadding,
                 interactionSource = interactionSource
@@ -380,7 +380,7 @@ fun AppTextField(
                 singleLine = singleLine,
                 maxLines = maxLines,
                 minLines = minLines,
-                shape = shape,
+                shape = if (LegadoTheme.isWenku8) androidx.compose.foundation.shape.RoundedCornerShape(4.dp) else shape,
                 colors = resolvedColors,
                 interactionSource = interactionSource
             )

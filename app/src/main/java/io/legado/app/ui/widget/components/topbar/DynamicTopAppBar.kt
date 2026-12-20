@@ -1,6 +1,9 @@
 package io.legado.app.ui.widget.components.topbar
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import io.legado.app.core.designsystem.wenku8.chrome.Wenku8Motion
+import io.legado.app.ui.theme.LocalAppUiConfiguration
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,6 +74,7 @@ fun <T> DynamicTopAppBar(
     onMenuAction: (String) -> Unit = {},
     bottomContent: @Composable (ColumnScope.(GlassTopAppBarScrollBehavior) -> Unit)? = null
 ) {
+    val wenku8 = LocalAppUiConfiguration.current.theme.appTheme == "wenku8"
     var showMenu by remember { mutableStateOf(false) }
     val isSelecting = state.selectedIds.isNotEmpty()
     val alwaysShowSearch = showSearchAction && isMiuixHyperOs4Enabled()
@@ -90,6 +94,7 @@ fun <T> DynamicTopAppBar(
         },
         useCharMode = isSelecting || state.isLoading,
         subtitle = subtitle,
+        archiveCode = if (wenku8) io.legado.app.core.designsystem.wenku8.chrome.wenku8ArchiveCode(title) else null,
         navigationIcon = if (isSelecting || onBackClick != null) {
             {
                 TopBarNavigationButton(
@@ -134,8 +139,8 @@ fun <T> DynamicTopAppBar(
                     .adaptiveHorizontalPadding(),
                 // 保留 actions 时必须同步保留输入框，否则选择态点搜索按钮会没有任何反馈
                 visible = (alwaysShowSearch || state.isSearch) && (!isSelecting || keepActionsInSelection),
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = if (wenku8) expandVertically(tween(Wenku8Motion.Enter, easing = Wenku8Motion.Ease)) + fadeIn(tween(Wenku8Motion.Enter)) else expandVertically() + fadeIn(),
+                exit = if (wenku8) shrinkVertically(tween(Wenku8Motion.Exit, easing = Wenku8Motion.Retract)) + fadeOut(tween(Wenku8Motion.Exit)) else shrinkVertically() + fadeOut()
             ) {
                 SearchBar(
                     query = state.searchKey,

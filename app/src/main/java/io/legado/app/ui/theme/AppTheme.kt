@@ -55,7 +55,10 @@ private fun AppThemePreview(
     applyBackground: Boolean,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
+    val colorScheme = if (LocalAppUiConfiguration.current.theme.appTheme == "wenku8") {
+        if (darkTheme) io.legado.app.core.designsystem.wenku8.Wenku8Design.darkScheme
+        else io.legado.app.core.designsystem.wenku8.Wenku8Design.lightScheme
+    } else if (darkTheme) darkColorScheme() else lightColorScheme()
     val themeColors = LegadoThemeMode(
         colorScheme = colorScheme,
         isDark = darkTheme,
@@ -96,10 +99,10 @@ private fun AppThemeActual(
     val paletteStyleValue = themeSettings.paletteStyle
     val materialVersion = themeSettings.materialVersion
     val customContrast = themeSettings.customContrast
-    val composeEngine = ThemeResolver.resolveComposeEngine(appShellSettings.composeEngine)
+    // Azuki 主题固定走 Material 引擎承载档案式视觉，其余引擎跟随上游解析。
+    val composeEngine = if (appThemeMode == AppThemeMode.Wenku8) ComposeEngine.Material
+        else ThemeResolver.resolveComposeEngine(appShellSettings.composeEngine)
     // Oxygen 关闭「自定义主题色」时始终使用默认系列；COUI 保留 Dynamic 档内置预设。
-    // 开启后首项
-    // （AppThemeMode.Dynamic）恢复真正的系统动态取色，其余档位仍按 appTheme 正常解析。
     val useBuiltInPalette = !themeSettings.useMiuixMonet && !appShellSettings.eInkGlobalMode && (
         composeEngine == ComposeEngine.Oxygen ||
             composeEngine == ComposeEngine.Coui && appThemeMode == AppThemeMode.Dynamic
@@ -207,6 +210,8 @@ private fun AppThemeActual(
     CompositionLocalProvider(
         LocalLegadoThemeColors provides themeColors,
         LocalDensity provides appDensity,
+        io.legado.app.core.designsystem.wenku8.effects.LocalWenku8Effects provides
+            io.legado.app.core.designsystem.wenku8.effects.observeWenku8Effects(),
     ) {
         when (themeColors.composeEngine) {
             ComposeEngine.Miuix -> {

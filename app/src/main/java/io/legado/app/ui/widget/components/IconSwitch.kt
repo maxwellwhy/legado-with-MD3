@@ -161,7 +161,7 @@ fun IconSwitch(
         enabled = enabled,
         colors = colors,
         thumbContent = {
-            if (!showIcon) return@Switch
+            if (!showIcon || LegadoTheme.isWenku8) return@Switch
 
             val icon = if (checked) checkedIcon else uncheckedIcon
 

@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import io.legado.app.core.designsystem.wenku8.effects.archiveReveal
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -72,17 +73,27 @@ fun SplicedColumnGroup(
     items: @Composable ColumnScope.() -> Unit,
 ) {
     val composeEngine = LegadoTheme.composeEngine
+    if (LegadoTheme.isWenku8) {
+        Column(modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (title.isNotBlank()) AdaptiveTitle(text = title)
+            items()
+        }
+        return
+    }
     val uiConfig = LocalAppUiConfiguration.current
     val themeSettings = uiConfig.theme
     val isEInkTheme = uiConfig.isEInkTheme
     val enableItemDivider = themeSettings.enableItemDivider
     val cornerRadius = when {
+        themeSettings.appTheme == "wenku8" -> 4.dp
         themeSettings.disableSplicedColumnGroupCornerRadius -> 0.dp
         themeSettings.overrideBaseCardCornerRadius -> themeSettings.baseCardCornerRadius.dp
         composeEngine == ComposeEngine.Mochi -> MochiListDefaults.SectionCorner
         else -> 16.dp
     }
-    val border = if (themeSettings.overrideBaseCardBorder) {
+    val border = if (themeSettings.appTheme == "wenku8") {
+        BorderStroke(.5.dp, LegadoTheme.colorScheme.outlineVariant)
+    } else if (themeSettings.overrideBaseCardBorder) {
         val configuredColor = if (LegadoTheme.isDark) {
             themeSettings.baseCardBorderColorNight
         } else {
@@ -153,7 +164,7 @@ fun SplicedColumnGroup(
         return
     }
 
-    Column(modifier = modifier.padding(top = 8.dp, bottom = 8.dp)) {
+    Column(modifier = modifier.archiveReveal().padding(top = 8.dp, bottom = 8.dp)) {
         if (composeEngine == ComposeEngine.Mochi) {
             if (title.isNotEmpty()) MochiListSectionHeader(title)
             val shape = MochiRoundedRectangle(cornerRadius)
@@ -245,6 +256,7 @@ fun SplicedColumnGroup(
 
 @Composable
 fun SplicedColumnDivider() {
+    if (LegadoTheme.isWenku8) return
     if (LocalMochiSettingsGroup.current) return
     val couiGroup = LocalCouiSettingsGroup.current
     if (couiGroup != null) {

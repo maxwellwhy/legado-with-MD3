@@ -141,6 +141,11 @@ val LocalTopBarBackdrop = compositionLocalOf<Backdrop?> { null }
 
 object LegadoTheme {
 
+    val isWenku8: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAppUiConfiguration.current.theme.appTheme == "wenku8"
+
     val colorScheme: LegadoColorScheme
         @Composable
         @ReadOnlyComposable

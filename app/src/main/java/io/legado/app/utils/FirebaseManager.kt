@@ -25,7 +25,8 @@ object FirebaseManager {
     private fun applyState(context: Context, enabled: Boolean) {
         if (enabled) {
             if (FirebaseApp.getApps(context).isEmpty()) {
-                FirebaseApp.initializeApp(context)
+                // Independent builds have no upstream Firebase registration.
+                FirebaseApp.initializeApp(context) ?: return
             }
             FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(true)
         } else {

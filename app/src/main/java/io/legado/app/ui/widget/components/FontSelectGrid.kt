@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.domain.gateway.OtherSettingsGateway
+import io.legado.app.help.fontDisplayName
 import io.legado.app.help.FontFolderRead
 import io.legado.app.help.scanFontFiles
 import io.legado.app.ui.theme.LegadoTheme
@@ -133,11 +134,11 @@ fun FontSelectGrid(
 
     val filteredItems = remember(fontItems, searchQuery, fontSort) {
         val filtered = if (searchQuery.isBlank()) fontItems
-        else fontItems.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        else fontItems.filter { fontDisplayName(it.name).contains(searchQuery, ignoreCase = true) }
 
         val comparator = when (FontSort.fromInt(fontSort)) {
-            FontSort.NameAsc -> Comparator<FileDoc> { a, b -> a.name.cnCompare(b.name) }
-            FontSort.NameDesc -> Comparator<FileDoc> { a, b -> b.name.cnCompare(a.name) }
+            FontSort.NameAsc -> Comparator<FileDoc> { a, b -> fontDisplayName(a.name).cnCompare(fontDisplayName(b.name)) }
+            FontSort.NameDesc -> Comparator<FileDoc> { a, b -> fontDisplayName(b.name).cnCompare(fontDisplayName(a.name)) }
             FontSort.SizeAsc -> compareBy<FileDoc> { it.size }
             FontSort.SizeDesc -> compareByDescending<FileDoc> { it.size }
             FontSort.DateAsc -> compareBy<FileDoc> { it.lastModified }
@@ -276,7 +277,7 @@ private fun FontItem(
             modifier = Modifier.height(48.dp)
         ) {
             Text(
-                text = item.name,
+                text = fontDisplayName(item.name),
                 style = LegadoTheme.typography.bodyMedium.copy(fontFamily = fontFamily),
                 color = LegadoTheme.colorScheme.onSurface,
                 maxLines = 2,

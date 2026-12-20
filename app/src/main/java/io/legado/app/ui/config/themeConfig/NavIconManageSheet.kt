@@ -76,6 +76,7 @@ fun NavIconManageSheet(
             settings.navIconExplore,
             settings.navIconExploreSelected,
         ),
+        NavIconDestination("bookmarks", R.string.bookmark, settings.navIconBookmarks, settings.navIconBookmarksSelected),
         NavIconDestination("rss", R.string.rss, settings.navIconRss, settings.navIconRssSelected),
         NavIconDestination("my", R.string.my, settings.navIconMy, settings.navIconMySelected),
     )
@@ -235,6 +236,7 @@ private fun NavigationIconColumnHeader(label: String) {
 
 private val NavIconDestination.mainDestination: MainDestination
     get() = when (key) {
+        MainDestination.Bookmarks.route -> MainDestination.Bookmarks
         MainDestination.Home.route -> MainDestination.Home
         MainDestination.Bookshelf.route -> MainDestination.Bookshelf
         MainDestination.Explore.route -> MainDestination.Explore

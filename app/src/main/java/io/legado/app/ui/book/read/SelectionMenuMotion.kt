@@ -20,10 +20,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 internal object SelectionMenuMotion {
 
     /** 淡入时长。 */
-    private const val FADE_IN_DURATION_MILLIS = 360
+    private const val FADE_IN_DURATION_MILLIS = 420
 
     /** 缩放入场时长。 */
-    private const val SCALE_IN_DURATION_MILLIS = 400
+    private const val SCALE_IN_DURATION_MILLIS = 420
 
     /**
      * 出场总时长，取淡出与缩放中较长的一个。
@@ -33,7 +33,7 @@ internal object SelectionMenuMotion {
      */
     const val EXIT_DURATION_MILLIS = 320
 
-    private const val SCALE_OUT_DURATION_MILLIS = 280
+    private const val SCALE_OUT_DURATION_MILLIS = 320
     private const val ENTER_SCALE = 0.94f
     private const val EXIT_SCALE = 0.96f
 

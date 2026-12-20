@@ -99,6 +99,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenu
+import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenuItem
 
 @Composable
 fun CloudTtsScreen(
@@ -320,8 +322,8 @@ fun CloudTtsScreen(
                 }
                 items(state.voices, key = { "voice:${it.id}" }) { voice ->
                     TinyClickableSettingItem(
-                        title = voice.title,
-                        description = voice.summary,
+                        title = if (voice.selected) "✓ ${voice.title}" else voice.title,
+                        description = if (voice.selected) stringResource(R.string.aloud_unified_current) + " · " + voice.summary else voice.summary,
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 if (state.voiceBatchMode) {
@@ -344,23 +346,20 @@ fun CloudTtsScreen(
                                         contentDescription =
                                             stringResource(R.string.cloud_tts_preview_a11y),
                                     )
-                                    if (voice.deletable) {
-                                        MediumTonalButton(
-                                            onClick = {
-                                                onIntent(CloudTtsIntent.RequestAddToPool(listOf(voice.id)))
-                                            },
-                                            icon = Icons.Default.PlaylistAdd,
-                                            contentDescription =
-                                                stringResource(R.string.cloud_tts_add_to_pool),
-                                        )
-                                        MediumTonalButton(
-                                            onClick = {
-                                                onIntent(CloudTtsIntent.RequestDeleteVoice(voice.id))
-                                            },
-                                            icon = Icons.Default.Delete,
-                                            contentDescription = stringResource(R.string.delete),
-                                        )
+                                    var menu by remember(voice.id) { mutableStateOf(false) }
+                                    Box {
+                                        MediumTonalButton(onClick = { menu = true }, icon = Icons.Default.MoreVert,
+                                            contentDescription = "${voice.title} · ${stringResource(R.string.more_menu)}")
+                                        RoundDropdownMenu(menu, { menu = false }) {
+                                            if (voice.editable) RoundDropdownMenuItem(text = stringResource(R.string.edit),
+                                                onClick = { menu = false; onIntent(CloudTtsIntent.EditVoice(voice.id)) })
+                                            RoundDropdownMenuItem(text = stringResource(R.string.cloud_tts_add_to_pool),
+                                                onClick = { menu = false; onIntent(CloudTtsIntent.RequestAddToPool(listOf(voice.id))) })
+                                            if (voice.deletable) RoundDropdownMenuItem(text = stringResource(R.string.delete),
+                                                onClick = { menu = false; onIntent(CloudTtsIntent.RequestDeleteVoice(voice.id)) })
+                                        }
                                     }
+
                                 }
                             }
                         },
@@ -369,8 +368,8 @@ fun CloudTtsScreen(
                                 state.voiceBatchMode && voice.deletable ->
                                     onIntent(CloudTtsIntent.ToggleVoiceSelection(voice.id))
 
-                                !state.voiceBatchMode && voice.editable ->
-                                    onIntent(CloudTtsIntent.EditVoice(voice.id))
+                                !state.voiceBatchMode ->
+                                    onIntent(CloudTtsIntent.UseVoice(voice.id))
                             }
                         },
                     )
@@ -537,6 +536,17 @@ fun CloudTtsScreen(
         onConfirm = { onIntent(CloudTtsIntent.SaveImportedHttpTts) },
         itemTitle = { it.name },
         itemSubtitle = { it.url },
+    )
+    val deleteEngine = state.activeDialog as? CloudTtsDialog.DeleteEngine
+    AppAlertDialog(
+        show = deleteEngine != null,
+        onDismissRequest = { onIntent(CloudTtsIntent.DismissError) },
+        title = stringResource(R.string.aloud_unified_delete_engine),
+        text = deleteEngine?.let { stringResource(R.string.aloud_unified_delete_message, it.title) },
+        confirmText = stringResource(R.string.delete),
+        onConfirm = { onIntent(CloudTtsIntent.ConfirmDeleteEngine) },
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = { onIntent(CloudTtsIntent.DismissError) },
     )
     val deleteVoice = state.activeDialog as? CloudTtsDialog.DeleteVoice
     AppAlertDialog(
@@ -960,7 +970,7 @@ private fun CloudTtsEngineEditorContent(
                     { update(editor.copy(baseUrl = it)) },
                     stringResource(R.string.cloud_tts_custom_base_url)
                 )
-                Field(editor.apiKey, { update(editor.copy(apiKey = it)) }, profile.apiKeyLabel)
+                Field(editor.apiKey, { update(editor.copy(apiKey = it)) }, profile.apiKeyLabel, secret = true)
                 if (provider == CloudTtsProviderType.AwsPolly) {
                     Field(
                         editor.secretKey,
@@ -1028,7 +1038,9 @@ private fun CloudTtsEngineEditorContent(
                 if (provider == CloudTtsProviderType.Volcengine) {
                     Field(editor.appId, { update(editor.copy(appId = it)) }, "App ID")
                 }
-                if (profile.modelOptions.isNotEmpty()) {
+                if (provider == CloudTtsProviderType.DeepSeek) {
+                    AppText(stringResource(R.string.aloud_deepseek_hint), Modifier.padding(vertical = 8.dp))
+                } else if (profile.modelOptions.isNotEmpty()) {
                     val modelTitle = stringResource(
                         R.string.cloud_tts_model_value,
                         editor.model.ifBlank { profile.defaultModel.ifBlank { "neural" } })
@@ -1063,7 +1075,7 @@ private fun CloudTtsEngineEditorContent(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
-                } else {
+                } else if (provider != CloudTtsProviderType.DeepSeek) {
                     Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)
                 }
                 if (provider == CloudTtsProviderType.BreezeTts) {
@@ -1164,6 +1176,7 @@ private fun TtsVoicePresetEditorContent(
     val selectedEngine = state.availableEngines.firstOrNull {
         it.engineType == editor.engineType && it.engineId == editor.engineId
     }
+    val deepSeek = state.engines.firstOrNull { it.id == editor.engineId }?.summary == CloudTtsProviderType.DeepSeek.profile.displayName
     val remoteSearchMatches = state.remoteSearchQuery == voiceQuery.trim() && voiceQuery.isNotBlank()
     val filteredVoices = if (remoteSearchMatches) state.discoveredVoices else {
         state.discoveredVoices.filter { voice ->
@@ -1362,6 +1375,7 @@ private fun TtsVoicePresetEditorContent(
                                 )
                             }
                         }
+                        if (!deepSeek) {
                         if (editor.supportsInstructions) {
                             Field(editor.instructions, { update(editor.copy(instructions = it)) }, stringResource(R.string.cloud_tts_instructions))
                         }
@@ -1386,6 +1400,7 @@ private fun TtsVoicePresetEditorContent(
                         Field(editor.speed, { update(editor.copy(speed = it)) }, stringResource(R.string.cloud_tts_speed))
                         Field(editor.pitch, { update(editor.copy(pitch = it)) }, stringResource(R.string.cloud_tts_pitch))
                         Field(editor.volume, { update(editor.copy(volume = it)) }, stringResource(R.string.cloud_tts_volume))
+                        } else AppText(stringResource(R.string.aloud_deepseek_hint))
                         val formatTitle = stringResource(R.string.cloud_tts_audio_format, editor.format)
                         val formatChoices = remember(editor.formatOptions) {
                             editor.formatOptions
@@ -1428,11 +1443,12 @@ private fun TtsVoicePresetEditorContent(
 }
 
 @Composable
-private fun Field(value: String, onValueChange: (String) -> Unit, label: String) {
+private fun Field(value: String, onValueChange: (String) -> Unit, label: String, secret: Boolean = false) {
     AppTextField(
         value = value,
         onValueChange = onValueChange,
         label = label,
+        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )

@@ -349,6 +349,8 @@ class ThemeConfigViewModel(
             MainDestination.Rss.route -> { settings ->
                 settings.copy(navIconRss = intent.path)
             }
+            MainDestination.Bookmarks.route -> { settings -> settings.copy(navIconBookmarks = intent.path) }
+            "${MainDestination.Bookmarks.route}:selected" -> { settings -> settings.copy(navIconBookmarksSelected = intent.path) }
             MainDestination.My.route -> { settings ->
                 settings.copy(navIconMy = intent.path)
             }
@@ -392,6 +394,8 @@ class ThemeConfigViewModel(
         MainDestination.Bookshelf.route -> navIconBookshelf
         MainDestination.Explore.route -> navIconExplore
         MainDestination.Rss.route -> navIconRss
+        MainDestination.Bookmarks.route -> navIconBookmarks
+        "${MainDestination.Bookmarks.route}:selected" -> navIconBookmarksSelected
         MainDestination.My.route -> navIconMy
         "${MainDestination.Home.route}:selected" -> navIconHomeSelected
         "${MainDestination.Bookshelf.route}:selected" -> navIconBookshelfSelected
@@ -412,6 +416,8 @@ class ThemeConfigViewModel(
         navIconExploreSelected,
         navIconRssSelected,
         navIconMySelected,
+        navIconBookmarks,
+        navIconBookmarksSelected,
     ).count { it == path }
 
     private fun setTime(field: ThemeTimeField, value: String) {

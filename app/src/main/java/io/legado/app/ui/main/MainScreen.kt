@@ -34,13 +34,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.RssFeed
+import androidx.compose.material.icons.outlined.Settings
+import io.legado.app.core.designsystem.wenku8.dock.Wenku8DockItem
+import io.legado.app.core.designsystem.wenku8.dock.Wenku8DockSlotWidth
+import io.legado.app.core.designsystem.wenku8.dock.Wenku8GlassDock
+import io.legado.app.core.designsystem.wenku8.dock.Wenku8DockUnderlay
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -168,6 +177,7 @@ import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.basic.NavigationRail as MiuixNavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem as MiuixNavigationRailItem
+import com.itos.coui.icons.CouiIcons
 
 private val MainNavigationTabMinWidth = 76.dp
 
@@ -225,6 +235,7 @@ fun MainScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    val effectsPolicy = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects()
     val context = LocalContext.current
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
@@ -316,6 +327,7 @@ fun MainScreen(
         bookshelfScrollToTopRequest++
     }
 
+    val wenku8PageMotion = LegadoTheme.isWenku8
     fun handleMainDestinationClick(index: Int, destination: MainDestination) {
         if (
             destination == MainDestination.Bookshelf &&
@@ -326,12 +338,19 @@ fun MainScreen(
             return
         }
         coroutineScope.launch {
-            pagerState.animateScrollToPage(index)
+            if (wenku8PageMotion) pagerState.requestScrollToPage(index) else pagerState.animateScrollToPage(index)
         }
     }
-    LaunchedEffect(destinations) {
-        if (destinations.isNotEmpty() && pagerState.currentPage !in destinations.indices) {
-            pagerState.scrollToPage(destinations.lastIndex)
+    var previousDestinations by remember { mutableStateOf(destinations) }
+    var lastSelectedDestination by remember { mutableStateOf(destinations.getOrNull(pagerState.currentPage)) }
+    androidx.compose.runtime.SideEffect {
+        if (previousDestinations != destinations && destinations.isNotEmpty()) {
+            val target = preservedDestinationIndex(lastSelectedDestination, destinations)
+            previousDestinations = destinations
+            lastSelectedDestination = destinations[target]
+            pagerState.requestScrollToPage(target)
+        } else {
+            lastSelectedDestination = destinations.getOrNull(pagerState.currentPage)
         }
     }
     val labelVisibilityMode = mainUiState.labelVisibilityMode
@@ -352,11 +371,14 @@ fun MainScreen(
     val useFloatingBottomBar =
         shouldUseHomePlaybackCapsule(
             onMainRoute = true, showBottomView = showMainBottomNavigation,
-            useFloatingBottomBar = ThemeResolver.useFloatingBottomBar(engine, mainUiState.useFloatingBottomBar),
+            // Azuki 主题恒用玻璃胶囊导航；其余引擎跟随上游设置。
+            useFloatingBottomBar = wenku8PageMotion ||
+                ThemeResolver.useFloatingBottomBar(engine, mainUiState.useFloatingBottomBar),
             useRail = useRail,
         )
     val useLiquidGlass = useFloatingBottomBar && engine != ComposeEngine.Oxygen &&
             mainUiState.useFloatingBottomBarLiquidGlass &&
+            (!wenku8PageMotion || effectsPolicy.optics || effectsPolicy.blur || effectsPolicy.edgeBlur) &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     var floatingFooterHeight by remember { mutableStateOf(0.dp) }
     val alwaysShowLabel = labelVisibilityMode == "labeled"
@@ -383,7 +405,7 @@ fun MainScreen(
     val miuixPageBackdrop = if (engine == ComposeEngine.Miuix && useLiquidGlass) {
         rememberMiuixLayerBackdrop(backgroundColor = floatingBarSurfaceColor)
     } else null
-    val floatingBarBackdrop = if (engine == ComposeEngine.Material && useLiquidGlass) {
+    val floatingBarBackdrop = if (useLiquidGlass) {
         rememberLayerBackdrop {
             drawRect(floatingBarSurfaceColor)
             drawContent()
@@ -505,7 +527,7 @@ fun MainScreen(
                                     onDismissRequest = { showGroupMenu = false },
                                     onBeforeSelectGroup = {
                                         if (pagerState.currentPage != index) {
-                                            pagerState.scrollToPage(index)
+                                            if (wenku8PageMotion) pagerState.requestScrollToPage(index) else pagerState.scrollToPage(index)
                                         }
                                     }
                                 )
@@ -663,7 +685,7 @@ fun MainScreen(
                                         onDismissRequest = { showGroupMenu = false },
                                         onBeforeSelectGroup = {
                                             if (pagerState.currentPage != index) {
-                                                pagerState.scrollToPage(index)
+                                                if (wenku8PageMotion) pagerState.requestScrollToPage(index) else pagerState.scrollToPage(index)
                                             }
                                         }
                                     )
@@ -774,8 +796,9 @@ fun MainScreen(
                         },
                     ),
                 ) {
-                    HorizontalPager(
+                    io.legado.app.core.designsystem.wenku8.effects.Wenku8MainPager(
                         state = pagerState,
+                        key = { destinations[it].route },
                         pageNestedScrollConnection = bottomBarScrollConnection,
                         modifier = Modifier
                             .fillMaxSize()
@@ -787,12 +810,15 @@ fun MainScreen(
                         userScrollEnabled = true,
                         beyondViewportPageCount = 4
                     ) { page ->
-                        val destination = destinations.getOrNull(page) ?: return@HorizontalPager
+                        val destination = destinations.getOrNull(page) ?: return@Wenku8MainPager
                         val pageLifecycleOwner = rememberMainPageLifecycleOwner(
                             isActive = page == pagerState.currentPage
                         )
                         CompositionLocalProvider(
                             LocalLifecycleOwner provides pageLifecycleOwner,
+                            io.legado.app.core.designsystem.wenku8.chrome.LocalWenku8NavigationOrdinal provides (page + 1),
+                            LocalBottomOverlayPadding provides
+                                if (useFloatingBottomBar) floatingFooterHeight + 12.dp else 0.dp,
                             LocalBottomOverlayPadding provides when {
                                 useFloatingBottomBar -> floatingFooterHeight + 12.dp
                                 // 内容已铺到导航栏下，列表至少要让出导航栏高度。
@@ -896,6 +922,10 @@ fun MainScreen(
                                 onOpenSourceEdit = onNavigateToRssSourceEdit,
                                 onOpenSourceManage = onNavigateToRssSourceManage,
                             )
+                            MainDestination.Bookmarks -> io.legado.app.ui.book.bookmark.AllBookmarkRouteScreen(
+                                embeddedInNavigation = true,
+                                onBack = { handleMainDestinationClick(destinations.indexOf(MainDestination.Bookshelf), MainDestination.Bookshelf) },
+                            )
                             MainDestination.My -> MyRouteScreen(
                                 onOpenSettings = onOpenSettings,
                                 onNavigateToChat = onNavigateToChat,
@@ -918,6 +948,7 @@ fun MainScreen(
                 }
 
                 if (useFloatingBottomBar) {
+                    if (effectsPolicy.edgeBlur) Wenku8DockUnderlay(floatingBarBackdrop, Modifier.align(Alignment.BottomCenter))
                     var readAloudCapsuleShown by remember { mutableStateOf(false) }
                     var playbackControlsExpanded by rememberSaveable { mutableStateOf(false) }
                     val expansion by animateFloatAsState(
@@ -948,14 +979,11 @@ fun MainScreen(
                                 ),
                                 label = "homePlaybackReserve",
                             )
+                            val playbackStacked = capsuleReserve > 0.dp && maxWidth - capsuleReserve < 48.dp * destinations.size + 12.dp
                             val navigationAvailableWidth =
-                                (maxWidth - capsuleReserve).coerceAtLeast(0.dp)
+                                (maxWidth - if (playbackStacked) 0.dp else capsuleReserve).coerceAtLeast(0.dp)
                             // 保留原导航项的自然宽度和居中位置，不把没有胶囊的底栏拉满。
-                            val normalNavigationWidth = (if (isCoui) {
-                                78.dp * destinations.size + 16.dp
-                            } else {
-                                MainNavigationTabMinWidth * destinations.size + 8.dp
-                            }).coerceAtMost(navigationAvailableWidth)
+                            val normalNavigationWidth = (Wenku8DockSlotWidth * destinations.size + 12.dp).coerceAtMost(navigationAvailableWidth)
                             val navigationStartInset =
                                 (navigationAvailableWidth - normalNavigationWidth) / 2
                             val expandedCapsuleWidth = (maxWidth - ReadAloudBarCapsuleSize - gap)
@@ -964,127 +992,35 @@ fun MainScreen(
                                     (expandedCapsuleWidth - ReadAloudBarCapsuleSize) * expansion
                             val navigationWidth = normalNavigationWidth +
                                     (ReadAloudBarCapsuleSize.coerceAtMost(maxWidth) - normalNavigationWidth) * expansion
-                            val hasCustomIcons = destinations.any { destination ->
-                                mainUiState.customIconPath(destination).isNotEmpty() ||
-                                    mainUiState.selectedCustomIconPath(destination).isNotEmpty()
-                            }
-                            if (isMochi && !playbackControlsExpanded && expansion <= 0f) {
-                                AppMochiNavigationBar(
-                                    mochiTabs, pagerState.targetPage, onMochiTabSelect,
-                                    Modifier.align(Alignment.BottomStart)
-                                        .offset(x = navigationStartInset).width(navigationWidth),
-                                    showLabel = showLabel, alwaysShowLabel = alwaysShowLabel,
-                                    floating = true, glass = useLiquidGlass,
-                                )
-                            } else if (useMiuixGlassNavigation && !hasCustomIcons &&
-                                !playbackControlsExpanded && expansion <= 0f
-                            ) {
-                                val selectedIndex = pagerState.targetPage
-                                GlassNavigationBar(
-                                    items = destinations.mapIndexed { index, destination ->
-                                        val label = stringResource(destination.labelId)
-                                        val selected = selectedIndex == index
-                                        GlassNavigationItem(
-                                            icon = AppIcons.mainDestination(destination, selected),
-                                            label = label.takeIf { showLabel && (alwaysShowLabel || selected) },
-                                            contentDescription = label,
+                            if (!playbackControlsExpanded && expansion <= .05f) {
+                                Wenku8GlassDock(
+                                    items = destinations.map { destination ->
+                                        Wenku8DockItem(
+                                            destination.route,
+                                            stringResource(if (destination == MainDestination.My) R.string.setting else destination.labelId),
+                                            when (destination) {
+                                                MainDestination.Home -> Icons.Outlined.Home
+                                                MainDestination.Bookshelf -> Icons.AutoMirrored.Outlined.MenuBook
+                                                MainDestination.Explore -> Icons.Outlined.Explore
+                                                MainDestination.Rss -> Icons.Outlined.RssFeed
+                                                MainDestination.Bookmarks -> Icons.Outlined.BookmarkBorder
+                                                MainDestination.My -> Icons.Outlined.Settings
+                                            },
                                         )
-                                    },
-                                    selectedIndex = selectedIndex,
-                                    onSelect = { index ->
-                                        destinations.getOrNull(index)?.let { handleMainDestinationClick(index, it) }
-                                    },
-                                    backdrop = miuixPageBackdrop,
+                                    }.toImmutableList(),
+                                    selectedIndex = pagerState.targetPage,
+                                    onSelected = { index -> destinations.getOrNull(index)?.let { handleMainDestinationClick(index, it) } },
+                                    backdrop = floatingBarBackdrop.takeIf { effectsPolicy.optics || effectsPolicy.blur },
+                                    reduceMotion = !effectsPolicy.motion,
                                     modifier = Modifier.align(Alignment.BottomStart)
-                                        .offset(x = navigationStartInset).width(navigationWidth),
-                                    defaultWindowInsetsPadding = false,
-                                    height = 64.dp,
-                                    alpha = themeSettings.bottomBarBlurAlpha.coerceIn(0, 100) / 100f,
-                                    material = GlassNavigationBarDefaults.material().copy(
-                                        blurRadius = themeSettings.bottomBarBlurRadius.coerceAtLeast(0).dp,
-                                    ),
-                                    selectedColor = LegadoTheme.colorScheme.primary,
+                                        .offset(x = navigationStartInset).width(normalNavigationWidth),
                                 )
-                            } else FloatingBottomBar(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .offset {
-                                        IntOffset(
-                                            x = (navigationStartInset * (1f - expansion)).roundToPx(),
-                                            y = if (isCoui && readAloudCapsuleShown) {
-                                                (-4.dp * (1f - expansion)).roundToPx()
-                                            } else 0,
-                                        )
-                                    }
-                                    .width(navigationWidth),
-                                compactProgress = expansion,
-                                expandedWidth = normalNavigationWidth,
-                                onRestoreNavigation = { playbackControlsExpanded = false },
-                                selectedIndex = { pagerState.targetPage },
-                                onSelected = { index ->
-                                    destinations.getOrNull(index)?.let { destination ->
-                                        handleMainDestinationClick(index, destination)
-                                    }
-                                },
-                                onReselected = { index ->
-                                    destinations.getOrNull(index)?.let { destination ->
-                                        handleMainDestinationClick(index, destination)
-                                    }
-                                },
-                                backdrop = floatingBarBackdrop,
-                                tabsCount = destinations.size,
-                                isBlurEnabled = useLiquidGlass,
-                                hasCustomIcons = hasCustomIcons,
-                            ) {
-                                destinations.forEachIndexed { index, destination ->
-                                    val selected = pagerState.targetPage == index
-                                    val customIconPath = mainUiState.customIconPath(destination)
-                                    val selectedCustomIconPath =
-                                        mainUiState.selectedCustomIconPath(destination)
-                                    val destinationLabel = stringResource(destination.labelId)
-                                    val tint = if (isCoui) {
-                                        (if (LegadoTheme.isDark) Color.White else Color.Black)
-                                            .copy(alpha = if (selected) 230f / 255f else 184f / 255f)
-                                    } else Color.Unspecified
-                                    FloatingBottomBarItem(
-                                        enabled = !playbackControlsExpanded && expansion <= 0.05f,
-                                        selected = selected,
-                                        onClick = {
-                                            handleMainDestinationClick(index, destination)
-                                        },
-                                        modifier = Modifier
-                                            .defaultMinSize(
-                                                minWidth = if (isCoui) 48.dp else MainNavigationTabMinWidth
-                                            )
-                                            .semantics(mergeDescendants = true) {
-                                                contentDescription = destinationLabel
-                                            }
-                                    ) {
-                                        NavigationIcon(
-                                            destination = destination,
-                                            customIconPath = if (selected) {
-                                                selectedCustomIconPath.ifEmpty { customIconPath }
-                                            } else customIconPath,
-                                            selected = selected,
-                                            tint = tint,
-                                            useCouiIcons = isCoui,
-                                        )
-                                        if (
-                                            showLabel && (alwaysShowLabel || selected)
-                                        ) {
-                                            AppText(
-                                                text = destinationLabel,
-                                                color = tint,
-                                                style = if (isCoui) LegadoTheme.typography.labelSmall.copy(
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                ) else LegadoTheme.typography.labelSmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
+                            } else {
+                                androidx.compose.material3.IconButton(
+                                    onClick = { playbackControlsExpanded = false },
+                                    modifier = Modifier.align(Alignment.BottomStart).size(54.dp),
+                                ) {
+                                    androidx.compose.material3.Icon(Icons.Default.Menu, stringResource(R.string.wenku8_restore_navigation))
                                 }
                             }
                             // 打开听书播放页：与阅读器共用同一条全局请求通道。
@@ -1102,7 +1038,8 @@ fun MainScreen(
                                 expandedWidth = expandedCapsuleWidth,
                                 onControlsExpandedChange = { playbackControlsExpanded = it },
                                 onOccupiedWidthChanged = { readAloudCapsuleShown = it > 0 },
-                                modifier = Modifier.align(Alignment.BottomEnd),
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                                    .padding(bottom = if (playbackStacked) 66.dp else 0.dp),
                             )
                         }
                     }
@@ -1250,8 +1187,18 @@ private fun NavigationIcon(
             modifier = modifier.size(if (useCouiIcons) 24.dp else 40.dp)
         )
     } else {
+        val icon = if (useCouiIcons) {
+            when (destination) {
+                MainDestination.Home -> CouiIcons.Filled.Grid
+                MainDestination.Bookshelf -> CouiIcons.Filled.BookOpen
+                MainDestination.Explore -> if (selected) CouiIcons.Filled.WandSpark else CouiIcons.Outlined.WandSpark
+                MainDestination.Rss -> if (selected) CouiIcons.Filled.CloudLink else CouiIcons.Outlined.CloudLink
+                MainDestination.Bookmarks -> Icons.Outlined.BookmarkBorder
+                MainDestination.My -> CouiIcons.Filled.UserCircle
+            }
+        } else AppIcons.mainDestination(destination, selected)
         AppIcon(
-            AppIcons.mainDestination(destination, selected),
+            icon,
             contentDescription = null,
             modifier = if (useCouiIcons) modifier.size(24.dp) else modifier,
             tint = tint,

@@ -210,18 +210,13 @@ import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** 全屏书页（阅读/漫画）走普通 nav3 场景：与文本阅读页同一段 600ms 交叉淡入淡出。 */
-private fun readerEntryMetadata(predictiveBackEnabled: Boolean) = metadata {
-    put(NavDisplay.TransitionKey) {
-        fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
-    }
-    put(NavDisplay.PopTransitionKey) {
-        fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
-    }
+/** Short, seekable reader transition with an opaque underlying page. */
+internal fun readerEntryMetadata(predictiveBackEnabled: Boolean, motionEnabled: Boolean = true) = metadata {
+    put(ReaderComfortTransitionKey, true)
+    put(NavDisplay.TransitionKey) { comfortablePageTransform(true, motionEnabled) }
+    put(NavDisplay.PopTransitionKey) { comfortablePageTransform(false, motionEnabled) }
     if (predictiveBackEnabled) {
-        put(NavDisplay.PredictivePopTransitionKey) { _ ->
-            fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
-        }
+        put(NavDisplay.PredictivePopTransitionKey) { _ -> comfortablePageTransform(false, motionEnabled) }
     }
 }
 
@@ -295,6 +290,7 @@ private fun MainActivity.exitReaderGate(backStack: MutableList<NavKey>, route: N
 fun MainActivity.mainEntryProvider(
     backStack: MutableList<NavKey>,
     configuration: AppUiConfiguration,
+    readerMotionEnabled: Boolean = true,
     showMangaUi: Boolean,
     useRail: Boolean,
     sharedTransitionScope: SharedTransitionScope,
@@ -311,6 +307,7 @@ fun MainActivity.mainEntryProvider(
     readAloudMorph: ReadAloudMorphState?,
     homePlaybackCapsuleEnabled: Boolean,
     capsuleAnchorPreview: io.legado.app.domain.model.PlaybackCapsuleState?,
+    onReaderInteractionChanged: (MainRouteReadBook, Boolean) -> Unit = { _, _ -> },
 ) = mainPaneEntryProvider(backStack, panesEnabled, navRouteTracker, navigateToRoute) {
     entry<MainRouteToc> { route ->
         // VM 提到 entry 里，是为了让「规则列表选好的规则」能从这里回灌（SaveTocRegex）。
@@ -689,6 +686,10 @@ fun MainActivity.mainEntryProvider(
         )
     }
 
+    entry<MainRouteSettingsPerformance> {
+        io.legado.app.feature.performance.PerformanceRoute(onBackClick = { onNavigateBack() })
+    }
+
     entry<MainRouteSettings> {
         ConfigNavScreen(
             onBackClick = { onNavigateBack() },
@@ -699,6 +700,7 @@ fun MainActivity.mainEntryProvider(
             onNavigateToReadAloud = { pushRoute(MainRouteMultiRoleRule) },
             onNavigateToCover = { pushRoute(MainRouteSettingsCover) },
             onNavigateToTheme = { pushRoute(MainRouteSettingsTheme) },
+            onNavigateToPerformance = { pushRoute(MainRouteSettingsPerformance) },
             onNavigateToBackup = { pushRoute(MainRouteSettingsBackup) },
             onNavigateToAi = { pushRoute(MainRouteSettingsAi) },
             onNavigateToDownloadCache = { pushRoute(MainRouteSettingsDownloadCache) },
@@ -905,7 +907,7 @@ fun MainActivity.mainEntryProvider(
     }
 
     entry<MainRouteReadBook>(
-        metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled)
+        metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled, readerMotionEnabled)
     ) { route ->
         // A legacy reading intent can carry a book URL or request the last-read book.
         // Resolve it before composing the text reader so it never starts a manga as text.
@@ -1024,6 +1026,16 @@ fun MainActivity.mainEntryProvider(
                 controller.onPause()
             }
 
+            LaunchedEffect(readBookViewModel, route) {
+                readBookViewModel.uiState
+                    .map { it.interactiveOverlayVisible }
+                    .distinctUntilChanged()
+                    .collectLatest { interactive ->
+                        // Keep the menu's application rate through its 320 ms exit animation.
+                        if (!interactive) kotlinx.coroutines.delay(350)
+                        onReaderInteractionChanged(route, interactive)
+                    }
+            }
             ReadBookRouteScreen(
                 viewModel = readBookViewModel,
                 readerSessionViewModel = readerSessionViewModel,
@@ -1163,7 +1175,7 @@ fun MainActivity.mainEntryProvider(
     }
 
     entry<MainRouteReadManga>(
-        metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled)
+        metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled, readerMotionEnabled)
     ) { route ->
         PrivateReadGate(
             bookUrl = route.bookUrl,
@@ -2203,6 +2215,7 @@ private fun MainEntryNavigation.SettingsDestinationContent(
     useNavigationRail: Boolean = false,
 ) {
     when (page) {
+        SettingsSearchPage.Performance -> io.legado.app.feature.performance.PerformanceRoute(onBackClick = onNavigateBack)
         SettingsSearchPage.Reading -> {
             ReadConfigRouteScreen(onBackClick = { onNavigateBack() })
         }

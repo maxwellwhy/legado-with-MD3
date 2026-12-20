@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavKeySerializer
+import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.R
 import io.legado.app.core.ui.player.PlayerMorphAppearance
 import io.legado.app.core.ui.player.PlayerMorphHost
@@ -230,6 +231,7 @@ fun ReadAloudPlayerMorphHost(
             }
         }
     }
+    val isWenku8 = io.legado.app.ui.theme.LegadoTheme.isWenku8
     PlayerMorphHost(
         appearance = PlayerMorphAppearance(
             playerState.bookName, playerState.author, playerState.coverPath,
@@ -248,7 +250,11 @@ fun ReadAloudPlayerMorphHost(
             state = playerState,
             onIntent = playerViewModel::onIntent,
             onBack = onCollapse,
-            onOpenConfig = { configVisible = true },
+            onOpenConfig = {
+                if (isWenku8) {
+                    playerViewModel.applyReadBookConfigIntent(ReadBookIntent.OpenTtsEnginesAndVoices, ::handleHostAction)
+                } else configVisible = true
+            },
         )
     }
     AppModalBottomSheet(

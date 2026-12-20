@@ -102,6 +102,24 @@ fun BookshelfConfigSheet(
                 }
             )
 
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.wenku8_show_archive_shelf),
+                checked = settings.wenku8ShowArchiveShelf,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value -> onUpdate { it.copy(wenku8ShowArchiveShelf = value) } }
+            )
+
+            AnimatedVisibility(visible = settings.wenku8ShowArchiveShelf) {
+                CompactSliderSettingItem(
+                    title = stringResource(R.string.wenku8_archive_shelf_book_count),
+                    description = stringResource(R.string.wenku8_archive_shelf_book_count_summary),
+                    value = settings.wenku8ArchiveShelfBookCount.coerceIn(1, 100).toFloat(),
+                    valueRange = 1f..100f,
+                    steps = 98,
+                    onValueChange = { value -> onUpdate { it.copy(wenku8ArchiveShelfBookCount = value.toInt().coerceIn(1, 100)) } },
+                )
+            }
+
             PillHeaderDivider(title = stringResource(R.string.sort))
 
             val sortEntries = stringArrayResource(R.array.bookshelf_px_array)
@@ -259,9 +277,9 @@ fun BookshelfConfigSheet(
             }
 
             CompactDropdownSettingItem(
-                title = stringResource(R.string.layout_mode),
+                title = stringResource(R.string.wenku8_edit_layout),
                 description = stringResource(if (isLandscape) R.string.screen_landscape else R.string.screen_portrait),
-                selectedValue = layoutMode.toString(),
+                selectedValue = layoutMode.coerceIn(0, 1).toString(),
                 displayEntries = arrayOf(
                     stringResource(R.string.layout_mode_list),
                     stringResource(R.string.layout_mode_grid)

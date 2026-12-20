@@ -126,6 +126,13 @@ fun ReadAloudPlayerScreenContent(
     onBack: () -> Unit,
     onOpenConfig: () -> Unit,
 ) {
+    if (LegadoTheme.isWenku8) {
+        io.legado.app.feature.readaloud.wenku8.Wenku8ListeningRoute(
+            reader = false, onDismiss = onBack, onOfflineSettings = onOpenConfig,
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars),
+        )
+        return
+    }
     val horizontalPagerState = rememberPagerState(initialPage = 1, pageCount = { 3 })
     TrackPlayerMorphCoverPage(horizontalPagerState)
     var isTextPageUserScrolling by remember { mutableStateOf(false) }

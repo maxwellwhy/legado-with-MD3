@@ -18,6 +18,8 @@ data class MainUiState(
     val navIconBookshelf: String = "",
     val navIconExplore: String = "",
     val navIconRss: String = "",
+    val navIconBookmarks: String = "",
+    val navIconBookmarksSelected: String = "",
     val navIconMy: String = "",
     val navIconHomeSelected: String = "",
     val navIconBookshelfSelected: String = "",
@@ -34,6 +36,7 @@ data class MainUiState(
         MainDestination.Explore -> navIconExplore
         MainDestination.Rss -> navIconRss
         MainDestination.My -> navIconMy
+        MainDestination.Bookmarks -> navIconBookmarks
     }
 
     fun selectedCustomIconPath(destination: MainDestination): String = when (destination) {
@@ -42,6 +45,7 @@ data class MainUiState(
         MainDestination.Explore -> navIconExploreSelected
         MainDestination.Rss -> navIconRssSelected
         MainDestination.My -> navIconMySelected
+        MainDestination.Bookmarks -> navIconBookmarksSelected
     }
 }
 

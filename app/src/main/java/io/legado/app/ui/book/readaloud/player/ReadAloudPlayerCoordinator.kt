@@ -153,9 +153,8 @@ class ReadAloudPlayerCoordinator(
         ReadAloud.idleExoPlayerChain,
     ) { session, (book, chapters, bindings), settings, voicesList, _ ->
         val playback = session.playback
-        val currentEngine = (ReadAloud.bookSession.book ?: ReadBook.book)?.getTtsEngine()
-            ?: settings.ttsEngine
-        val voiceItems = mapVoiceItems(voicesList, bindings, currentEngine)
+        val currentEngine = settings.ttsEngine
+        val voiceItems = mapVoiceItems(voicesList, currentEngine)
         ReadAloudPlayerSourceState(
             bookUrl = book.bookUrl,
             bookName = book.bookName,
@@ -232,6 +231,7 @@ class ReadAloudPlayerCoordinator(
         refreshRequests.tryEmit(Unit)
     }
 
+    private var snapshotWenku8 = false
     private var chapterSnapshotKey: ChapterSnapshotKey? = null
     private var chapterSnapshotCache: ChapterSnapshot? = null
 
@@ -278,13 +278,14 @@ class ReadAloudPlayerCoordinator(
             ),
         )
         val cached = chapterSnapshotCache
-        if (cached != null && chapterSnapshotKey == key) return cached
+        if (cached != null && chapterSnapshotKey == key && snapshotWenku8 == ReadAloud.isWenku8Online) return cached
         val chapter = ReaderReadAloudChapter.create(
             chapterIndex = key.chapterIndex,
             title = key.title,
             semanticContent = key.semanticContent,
             pageStarts = key.pageStarts,
             contentSplitMode = key.contentSplitMode,
+            wenku8Segments = ReadAloud.isWenku8Online,
         )
         val snapshot = ChapterSnapshot(
             chapterIndex = chapter.chapterIndex,
@@ -296,6 +297,7 @@ class ReadAloudPlayerCoordinator(
                 }
             }.toImmutableList(),
         )
+        snapshotWenku8 = ReadAloud.isWenku8Online
         chapterSnapshotKey = key
         chapterSnapshotCache = snapshot
         return snapshot
@@ -416,12 +418,12 @@ class ReadAloudPlayerCoordinator(
         if (bookUrl.isNotBlank()) {
             withContext(Dispatchers.IO) {
                 bookRepository.getBook(bookUrl)?.let { book ->
-                    book.setTtsEngine(engineValue)
+                    book.setTtsEngine(null)
                     bookRepository.update(book)
                 }
             }
-            ReadAloud.bookSession.book?.takeIf { it.bookUrl == bookUrl }?.setTtsEngine(engineValue)
-            ReadBook.book?.takeIf { it.bookUrl == bookUrl }?.setTtsEngine(engineValue)
+            ReadAloud.bookSession.book?.takeIf { it.bookUrl == bookUrl }?.setTtsEngine(null)
+            ReadBook.book?.takeIf { it.bookUrl == bookUrl }?.setTtsEngine(null)
             voiceGateway.upsertBinding(
                 BookVoiceBinding(
                     bookUrl = bookUrl,
@@ -455,13 +457,8 @@ class ReadAloudPlayerCoordinator(
 
     private fun mapVoiceItems(
         voicesList: List<ReadAloudVoice>,
-        bindings: List<BookVoiceBinding>,
         currentEngine: String?,
     ): ImmutableList<ReadAloudVoiceItemUi> {
-        val narratorBinding = bindings.firstOrNull {
-            it.subjectType == BookVoiceBinding.SUBJECT_NARRATOR &&
-                    it.subjectId == BookVoiceBinding.SUBJECT_NARRATOR
-        }
         // 引擎级条目（speakerId 为空）保存了引擎自己的显示名：HTTP 源导入的音色行只有
         // 类型标签，用它才能在音色列表和引擎分组里显示源名称。
         val engineDisplayNames = voicesList
@@ -477,7 +474,7 @@ class ReadAloudPlayerCoordinator(
                     ?: engineTypeLabel(voice.engineType),
                 isSelected = isReadAloudVoiceSelected(
                     voice = voice,
-                    narratorVoiceId = narratorBinding?.voiceId,
+                    narratorVoiceId = null,
                     currentEngine = currentEngine,
                 ),
                 isEngineDefault = voice.speakerId.isBlank(),

@@ -69,7 +69,6 @@ import androidx.window.core.layout.WindowSizeClass
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.base.BaseComposeActivity
-import io.legado.app.constant.AppConst.appInfo
 import io.legado.app.constant.EventBus
 import io.legado.app.core.ui.player.playerUnderlaySemantics
 import io.legado.app.data.repository.BookRepository
@@ -86,13 +85,11 @@ import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.LocalNetworkBlockedNotifier
 import io.legado.app.help.storage.Backup
-import io.legado.app.help.update.AppUpdateGitHub
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.VideoPlay
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.modalBottomSheet.MarkdownSheet
-import io.legado.app.ui.about.UpdateDialog
 import io.legado.app.ui.book.audio.AudioPlayViewModel
 import io.legado.app.ui.book.video.enterVideoPip
 import io.legado.app.ui.book.read.ReadAloudControlsRequestBus
@@ -111,13 +108,10 @@ import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.ThemeResolver
-import io.legado.app.ui.welcome.WelcomeActivity
 import io.legado.app.ui.widget.components.navigation.shouldUseRail
 import io.legado.app.ui.widget.components.privacy.PrivateAppStartGate
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.eventBus.FlowEventBus
-import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
 import kotlinx.coroutines.CancellationException
@@ -129,14 +123,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * 主界面
@@ -168,7 +159,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         /** 播放页收起后等待的时长：期间若重新展开（听书 ⇄ 朗读切换）就不还原本地系统栏状态。 */
         private const val SYSTEM_BARS_RESTORE_DELAY_MILLIS = 200L
 
-        private val startupUpdateCheckGate = ProcessStartupUpdateCheckGate()
 
         @Volatile
         var hasActiveReadBookRoute: Boolean = false
@@ -442,11 +432,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             ?: navRouteTracker.lastReadBookRoute()
         super.onCreate(savedInstanceState)
 
-        if (checkStartupRoute()) return
-        val shouldAutoCheckUpdate = startupUpdateCheckGate.consume(
-            otherSettingsGateway.currentSettings.autoCheckUpdateOnStart
-        )
-
         // 智能自启：如果上次是手动开启状态（web_service_auto 为 true），则自启；
         // 本地网络权限缺失时先申请，磁贴等入口也通过该 extra 转发到这里。
         val requestWebService = otherSettingsGateway.currentSettings.webServiceAutoStart ||
@@ -465,12 +450,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         }
 
         lifecycleScope.launch {
-            // 有新版本先提示更新，用户关闭后再走版本更新日志，避免两个弹窗叠在一起
-            if (shouldAutoCheckUpdate) {
-                checkUpdateOnStart()
-            }
-            //版本更新
-            upVersion()
             //备份同步
             backupSync()
             //自动更新书籍
@@ -547,6 +526,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
     @Composable
     override fun Content() {
         val configuration = LocalAppUiConfiguration.current
+        val wenku8MotionEnabled = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects().motion
         val navigationAnimationStyle = configuration.appShell.navigationAnimationStyle
         val navigationAnimationEnabled = configuration.appShell.navigationAnimationEnabled
         val navigationLayoutDirection = LocalLayoutDirection.current
@@ -587,7 +567,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             mutableStateOf(if (!requestedUseRail) 0.dp else if (configuration.appShell.navExtended) 220.dp else 96.dp)
         }
         val useRail =
-            requestedUseRail && navigationRegion.width >= MainPaneMinWidth + navigationRailWidth.value
+            configuration.theme.appTheme != "wenku8" &&
+                requestedUseRail && navigationRegion.width >= MainPaneMinWidth + navigationRailWidth.value
         val adaptiveEnvironment =
             baseAdaptiveEnvironment.copy(navigationRailWidth = if (useRail) navigationRailWidth else 0.dp)
         val currentAdaptiveEnvironment by rememberUpdatedState(adaptiveEnvironment)
@@ -635,7 +616,18 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         val hasAdaptivePair = listDetailEnabled && paneStack.size >= 2 &&
                 paneStack.takeLast(2).all { supportsMainPanes(it::class) }
         val currentHasAdaptivePair by rememberUpdatedState(hasAdaptivePair)
+        val directionHistory = remember { intArrayOf(backStack.size, 0) }
+        val returning = if (backStack.size == directionHistory[0]) directionHistory[1] == 1
+            else backStack.size < directionHistory[0]
+        SideEffect { directionHistory[0] = backStack.size; directionHistory[1] = if (returning) 1 else 0 }
         val activeRoute = backStack.lastOrNull()
+        var readerInteraction by remember { mutableStateOf<Pair<MainRouteReadBook, Boolean>?>(null) }
+        val readingRefreshRate = activeRoute is MainRouteReadBook &&
+            !(readerInteraction?.let { it.first == activeRoute && it.second } ?: false)
+        io.legado.app.platform.display.ApplyRefreshRate(
+            target = if (readingRefreshRate) configuration.theme.readerRefreshRate else configuration.theme.wenku8RefreshRate,
+            requestUnsupportedRate = readingRefreshRate,
+        )
         val fullScreenContent =
             activeRoute is MainRouteReadBook || activeRoute is MainRouteReadManga ||
                     activeRoute is MainRouteWebView || activeRoute is io.legado.app.ui.rss.read.MainRouteRssRead ||
@@ -780,9 +772,11 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         // 两种胶囊互斥：主页悬浮底栏用圆形胶囊，其余页面用全局可拖拽胶囊。
         val currentRoute = backStack.lastOrNull()
         val onMainRoute = currentRoute is MainRouteHome
-        val useFloatingBottomBar = ThemeResolver.useFloatingBottomBar(
-            LegadoTheme.composeEngine, configuration.appShell.useFloatingBottomBar,
-        )
+        // Azuki 主题恒用玻璃胶囊导航；其余引擎跟随上游设置。
+        val useFloatingBottomBar = configuration.theme.appTheme == "wenku8" ||
+            ThemeResolver.useFloatingBottomBar(
+                LegadoTheme.composeEngine, configuration.appShell.useFloatingBottomBar,
+            )
         // 横划顶栏接管主页导航后底栏隐藏，胶囊锚点必须回到全局胶囊。
         val pagerTopBarActive =
             ThemeResolver.resolveComposeEngine(configuration.appShell.composeEngine) ==
@@ -848,6 +842,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                     MainNavigator.onBackStackChanged()
                 }
         }
+        CompositionLocalProvider(io.legado.app.core.designsystem.wenku8.effects.LocalWenku8Returning provides returning) {
         SharedTransitionLayout {
             // 启动验证做成单独的 screen：门槛未过时完全不组合应用界面，
             // 因此验证页背后看不到书架/阅读界面，也没有可交互的入口
@@ -897,9 +892,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             sceneDecoratorStrategies = navigationSceneDecorators,
                             transitionSpec = {
                                 navigationPreset(
-                                    navigationAnimationStyle,
-                                    true,
-                                    navigationLayoutDirection,
+                                    navigationAnimationStyle, true, navigationLayoutDirection, wenku8 = configuration.theme.appTheme == "wenku8",
+                                    motionEnabled = configuration.theme.appTheme != "wenku8" || wenku8MotionEnabled,
                                     enabled = navigationAnimationEnabled,
                                 ) ?: if (targetState is ListDetailScene) {
                                     // 双栏自己演形变：左栏从占满窗口收到窗格宽度、右栏从右侧滑进来。
@@ -935,9 +929,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             },
                             popTransitionSpec = {
                                 navigationPreset(
-                                    navigationAnimationStyle,
-                                    false,
-                                    navigationLayoutDirection,
+                                    navigationAnimationStyle, false, navigationLayoutDirection, wenku8 = configuration.theme.appTheme == "wenku8",
+                                    motionEnabled = configuration.theme.appTheme != "wenku8" || wenku8MotionEnabled,
                                     enabled = navigationAnimationEnabled,
                                 ) ?: if (initialState is ListDetailScene) {
                                     // 返回时双栏要做「右栏滑出、左栏回满」的收拢动画，所以离场场景
@@ -973,10 +966,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             },
                             predictivePopTransitionSpec = { swipeEdge ->
                                 navigationPreset(
-                                    navigationAnimationStyle,
-                                    false,
-                                    navigationLayoutDirection,
-                                    swipeEdge,
+                                    navigationAnimationStyle, false, navigationLayoutDirection, swipeEdge, wenku8 = configuration.theme.appTheme == "wenku8",
+                                    motionEnabled = configuration.theme.appTheme != "wenku8" || wenku8MotionEnabled,
                                     enabled = navigationAnimationEnabled,
                                 ) ?: ((slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
@@ -991,6 +982,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             entryProvider = mainEntryProvider(
                                 backStack = backStack,
                                 configuration = configuration,
+                                readerMotionEnabled = wenku8MotionEnabled,
+                                onReaderInteractionChanged = { route, interactive -> readerInteraction = route to interactive },
                                 showMangaUi = mangaSettings.showMangaUi,
                                 useRail = useRail,
                                 sharedTransitionScope = this@SharedTransitionLayout,
@@ -1132,6 +1125,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                 }
             }
         }
+        }
         TextSheetHost()
     }
 
@@ -1148,70 +1142,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                     data.onDismiss?.invoke()
                 },
             )
-        }
-    }
-
-    private fun checkStartupRoute(): Boolean {
-        return when {
-            LocalConfig.isFirstOpenApp -> {
-                startActivity<WelcomeActivity>()
-                finish()
-                true
-            }
-            else -> false
-        }
-    }
-
-    /**
-     * 启动时的版本检查：检查失败（离线、镜像不可用、已是最新）静默跳过，
-     * 有新版本才弹窗，并等到弹窗关闭再继续启动流程。
-     */
-    private suspend fun checkUpdateOnStart() {
-        val updateInfo = try {
-            AppUpdateGitHub.checkNow()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            return
-        }
-        suspendCancellableCoroutine { continuation ->
-            val dialog = UpdateDialog(updateInfo)
-            dialog.setOnDismissListener {
-                if (continuation.isActive) continuation.resume(Unit)
-            }
-            continuation.invokeOnCancellation { dialog.dismissAllowingStateLoss() }
-            runCatching { showDialogFragment(dialog) }
-                .onFailure { if (continuation.isActive) continuation.resume(Unit) }
-        }
-    }
-
-    /**
-     * 版本更新日志
-     */
-    private suspend fun upVersion() = suspendCoroutine<Unit?> { block ->
-        if (LocalConfig.versionCode == appInfo.versionCode) {
-            block.resume(null)
-            return@suspendCoroutine
-        }
-        LocalConfig.versionCode = appInfo.versionCode
-        if (!BuildConfig.DEBUG) {
-            lifecycleScope.launch {
-                try {
-                    val info = AppUpdateGitHub.getReleaseByTag(BuildConfig.VERSION_NAME)
-                    if (info != null) {
-                        val dialog = UpdateDialog(info, UpdateDialog.Mode.VIEW_LOG)
-                        dialog.setOnDismissListener { block.resume(null) }
-                        showDialogFragment(dialog)
-                    } else {
-                        block.resume(null)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    block.resume(null)
-                }
-            }
-        } else {
-            block.resume(null)
         }
     }
 

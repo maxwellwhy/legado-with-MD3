@@ -324,6 +324,13 @@ fun ThemeConfigScreen(
                             )
                         }
                     }
+                    if (theme.appTheme == "wenku8") {
+                        SwitchSettingItem(
+                            title = stringResource(R.string.wenku8_reduced_effects),
+                            description = stringResource(R.string.wenku8_reduced_effects_summary),
+                            checked = theme.wenku8ReducedEffects,
+                            onCheckedChange = { value -> updateTheme { it.copy(wenku8ReducedEffects = value) } })
+                    }
                     SearchableSetting("theme.theme_pack") {
                         ClickableSettingItem(
                             title = stringResource(R.string.theme_pack),

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
-import io.legado.app.data.entities.readRecord.ReadRecord
+import io.legado.app.data.entities.readRecord.*
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.entities.readRecord.CONTINUOUS_READ_SESSION_GAP_MILLIS
@@ -14,6 +14,8 @@ import io.legado.app.data.local.preferences.LocalPreferencesKeys
 import io.legado.app.data.repository.SettingsRepository
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.ReadRecordRepository
+import io.legado.app.domain.model.ReadingChapterReference
+import kotlinx.coroutines.flow.map
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -44,6 +46,7 @@ data class ReadRecordUiState(
     val groupedRecords: ImmutableMap<String, ImmutableList<ReadRecordDetail>> = persistentMapOf(),
     val timelineRecords: ImmutableMap<String, ImmutableList<ReadRecordSession>> = persistentMapOf(),
     val latestRecords: ImmutableList<ReadRecord> = persistentListOf(),
+    val bookProgress: ImmutableMap<Pair<String, String>, ReadRecordProgressUi> = persistentMapOf(),
     val selectedDate: LocalDate? = null,
     val searchKey: String? = null,
     val dailyReadCounts: ImmutableMap<LocalDate, Int> = persistentMapOf(),
@@ -106,6 +109,11 @@ class ReadRecordViewModel(
                 LoadedData(totalTime, details, latest, sessions)
             }
         }
+        .flatMapLatest { data ->
+            bookRepository.observeReadingChapterReferences(data.sessions).map { references ->
+                data.copy(chapterReferences = references)
+            }
+        }
 
     val uiState: StateFlow<ReadRecordUiState> = combine(
         loadedDataFlow,
@@ -131,16 +139,16 @@ class ReadRecordViewModel(
             dateStr == null || detail.date == dateStr
         }
 
-        val timelineMap = data.sessions
+        val timelineMap = data.sessions.toDailyReadingRecords()
             .asSequence()
             .filter { session ->
-                val sDate = session.startTime.toDateString()
+                val sDate = session.readingDate()
                 (dateStr == null || sDate == dateStr) &&
                         (searchKey.isEmpty() ||
                                 session.bookName.contains(searchKey, ignoreCase = true) ||
                                 session.bookAuthor.contains(searchKey, ignoreCase = true))
             }
-            .groupBy { it.startTime.toDateString() }
+            .groupBy { it.readingDate() }
             .mapValues { (_, sessions) ->
                 mergeContinuousSessions(sessions).reversed()
             }
@@ -156,6 +164,9 @@ class ReadRecordViewModel(
                 .mapValues { (_, value) -> value.toImmutableList() }
                 .toImmutableMap(),
             latestRecords = data.latestRecords.toImmutableList(),
+            bookProgress = data.sessions.groupBy { it.bookName to it.bookAuthor }
+                .mapValues { (identity, sessions) -> requireNotNull(summarizeReadingProgress(sessions))
+                    .withChapterReference(data.chapterReferences[identity]) }.toImmutableMap(),
             selectedDate = selectedDate,
             searchKey = searchKey,
             dailyReadCounts = dailyCounts.toImmutableMap(),
@@ -291,27 +302,8 @@ class ReadRecordViewModel(
         if (succeeded) _effects.tryEmit(ReadRecordEffect.ShowMessage(successMessage))
     }
 
-    private fun mergeContinuousSessions(sessions: List<ReadRecordSession>): List<ReadRecordSession> {
-        if (sessions.isEmpty()) return emptyList()
-        val mergedList = mutableListOf<ReadRecordSession>()
-        mergedList.add(sessions.first().copy())
-
-        val gapLimit = CONTINUOUS_READ_SESSION_GAP_MILLIS
-
-        for (i in 1 until sessions.size) {
-            val current = sessions[i]
-            val last = mergedList.last()
-            if (current.bookName == last.bookName &&
-                current.bookAuthor == last.bookAuthor &&
-                (current.startTime - last.endTime) <= gapLimit
-            ) {
-                mergedList[mergedList.lastIndex] = last.copy(endTime = current.endTime)
-            } else {
-                mergedList.add(current.copy())
-            }
-        }
-        return mergedList
-    }
+    private fun mergeContinuousSessions(sessions: List<ReadRecordSession>): List<ReadRecordSession> =
+        io.legado.app.data.entities.readRecord.mergeReadSessionsForTimeline(sessions)
 
     suspend fun getChapterTitle(bookName: String, bookAuthor: String, chapterIndexLong: Long): String? {
         return bookRepository.getChapterTitle(bookName, bookAuthor, chapterIndexLong.toInt())
@@ -341,13 +333,15 @@ class ReadRecordViewModel(
         val totalReadTime: Long,
         val details: List<ReadRecordDetail>,
         val latestRecords: List<ReadRecord>,
-        val sessions: List<ReadRecordSession>
+        val sessions: List<ReadRecordSession>,
+        val chapterReferences: Map<Pair<String, String>, ReadingChapterReference> = emptyMap(),
     )
 
     private fun Long.toDateString(): String =
         Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
     private fun ReadRecordSession.durationByDate(): Map<String, Long> {
+        if (readTime != null && recordDate != null) return mapOf(recordDate to activeReadTime)
         if (endTime <= startTime) return emptyMap()
         val zone = ZoneId.systemDefault()
         var cursor = startTime

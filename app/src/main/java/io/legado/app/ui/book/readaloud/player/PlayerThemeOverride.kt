@@ -28,6 +28,7 @@ internal fun rememberPlayerThemeOverride(
     coverPath: String?,
     sourceOrigin: String?,
 ) = run {
+    if (LegadoTheme.isWenku8) return@run null
     val imageLoader: ImageLoader = koinInject()
     val coverSettings = koinInject<CoverSettingsGateway>().currentSettings
     val isNight = LegadoTheme.isDark

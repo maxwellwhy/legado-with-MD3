@@ -25,6 +25,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import io.legado.app.ui.widget.components.image.cover.sharedCoverSourceRadius
+import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.core.designsystem.wenku8.effects.wenku8CoverBounds
 
 /**
  * 阅读页与书架封面之间的 sharedBounds：把正文当成一块**只被裁剪、不缩放**的面，
@@ -45,6 +47,9 @@ fun Modifier.readerSharedBounds(
     displayCornerRadiusPx: Float,
     density: Float,
 ): Modifier {
+    // The Wenku8 reader uses a short whole-page fade. Matching a cover here would
+    // add an independent full-screen crop/morph and keep the reader alive for 600ms.
+    if (LegadoTheme.isWenku8) return this
     if (sharedTransitionScope == null || animatedVisibilityScope == null || sharedCoverKey == null) {
         return this
     }
@@ -71,7 +76,7 @@ fun Modifier.readerSharedBounds(
             // 几百毫秒就满了，而正文是自己的 600ms 淡出。overlay 里谁在上面谁决定观感——封面在上面
             // 就是「先闪出封面、再看着它缩小」，正文在上面才是打开动画的倒放（边缩小边让正文化掉、露出封面）。
             exit = fadeOut(animationSpec = tween(600)),
-            boundsTransform = BoundsTransform { _, _ -> readerBoundsSpring },
+            boundsTransform = if (LegadoTheme.isWenku8) wenku8CoverBounds(io.legado.app.core.designsystem.wenku8.effects.LocalWenku8Returning.current) else BoundsTransform { _, _ -> readerBoundsSpring },
             resizeMode = ResizeMode.scaleToBounds(ContentScale.None, Alignment.TopStart),
             zIndexInOverlay = 1f,
             clipInOverlayDuringTransition = OverlayClip(clipShape),

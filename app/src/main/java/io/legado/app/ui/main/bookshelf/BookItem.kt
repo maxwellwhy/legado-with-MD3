@@ -35,6 +35,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import io.legado.app.core.designsystem.wenku8.effects.wenku8Press
+import io.legado.app.core.designsystem.wenku8.effects.archiveReveal
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -101,15 +104,17 @@ fun BookshelfGridItem(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?
 ) {
+    val interactions = remember { MutableInteractionSource() }
     val containerShape = if (immersive) RectangleShape else RoundedCornerShape(4.dp)
     // 沉浸模式下间距只有 1dp：此时再按固定宽度居中会重新撑出边距，所以一律铺满列宽
     val effectiveCoverWidth = coverWidth.takeUnless { immersive }
     Box(
         modifier = modifier
+            .wenku8Press(interactions)
             .fillMaxWidth()
             .clip(containerShape)
             .then(if (isSelected) Modifier.background(LegadoTheme.colorScheme.secondaryContainer) else Modifier)
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(interactionSource = interactions, indication = if (LegadoTheme.isWenku8) null else androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .bookshelfItemSemantics(accessibilityLabel ?: title, isSelected)
     ) {
         Column(
@@ -133,7 +138,7 @@ fun BookshelfGridItem(
                             color = Color.White,
                             shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), blurRadius = 4f)
                         ),
-                        textAlign = if (titleCenter) TextAlign.Center else TextAlign.Start,
+                        textAlign = if (LegadoTheme.isWenku8) TextAlign.Start else if (titleCenter) TextAlign.Center else TextAlign.Start,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -151,16 +156,18 @@ fun BookshelfGridItem(
                     )
                 }
             }
+            if (LegadoTheme.isWenku8) androidx.compose.material3.HorizontalDivider(
+                Modifier.padding(top = 7.dp, bottom = 5.dp).archiveReveal(), thickness = .5.dp)
             if (gridStyle == 0) {
                 AppText(
                     text = title,
                     style = if (titleSmallFont) LegadoTheme.typography.labelSmall else LegadoTheme.typography.labelMedium,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = if (titleCenter) TextAlign.Center else TextAlign.Start,
+                    textAlign = if (LegadoTheme.isWenku8) TextAlign.Start else if (titleCenter) TextAlign.Center else TextAlign.Start,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
+                        .padding(start = 4.dp, end = 4.dp, bottom = 4.dp).archiveReveal(2)
                 )
             }
         }

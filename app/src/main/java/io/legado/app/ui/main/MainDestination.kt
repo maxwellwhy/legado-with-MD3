@@ -4,6 +4,11 @@ import androidx.annotation.StringRes
 import io.legado.app.R
 import kotlinx.collections.immutable.persistentListOf
 
+/** Membership changes retain the selected route; hiding it falls back to the bookshelf. */
+internal fun preservedDestinationIndex(selected: MainDestination?, destinations: List<MainDestination>): Int =
+    destinations.indexOf(selected).takeIf { it >= 0 }
+        ?: destinations.indexOf(MainDestination.Bookshelf).coerceAtLeast(0)
+
 sealed class MainDestination(
     val route: String,
     @StringRes val labelId: Int
@@ -16,6 +21,11 @@ sealed class MainDestination(
     object Bookshelf : MainDestination(
         route = "bookshelf",
         labelId = R.string.bookshelf
+    )
+
+    object Bookmarks : MainDestination(
+        route = "bookmarks",
+        labelId = R.string.bookmark
     )
 
     object Explore : MainDestination(
@@ -34,7 +44,7 @@ sealed class MainDestination(
     )
 
     companion object {
-        val mainDestinations = persistentListOf<MainDestination>(Home, Bookshelf, Explore, Rss, My)
+        val mainDestinations by lazy { persistentListOf<MainDestination>(Home, Bookshelf, Bookmarks, Explore, Rss, My) }
 
         fun ordered(order: String): List<MainDestination> {
             val byRoute = mainDestinations.associateBy { it.route }
@@ -43,7 +53,13 @@ sealed class MainDestination(
                 .map(String::trim)
                 .distinct()
                 .mapNotNull(byRoute::get)
-            return ordered + mainDestinations.filterNot { it in ordered }
+            val withBookmarks = ordered.toMutableList()
+            if (Bookmarks !in withBookmarks) {
+                val shelf = withBookmarks.indexOf(Bookshelf)
+                val insertion = if (shelf >= 0) shelf + 1 else withBookmarks.indexOf(My).takeIf { it >= 0 } ?: withBookmarks.size
+                withBookmarks.add(insertion, Bookmarks)
+            }
+            return withBookmarks + mainDestinations.filterNot { it in withBookmarks }
         }
     }
 }

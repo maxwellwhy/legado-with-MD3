@@ -34,6 +34,7 @@ class ReadButtonConfigDelegate(
     /** 从 SharedPreferences 读回按钮配置，刷进 menuConfig。VM 构造时调一次。 */
     fun refresh() {
         val titleBarButtons = loadButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
+        readSettingsRepository.ensureBookmarkToolButton(context)
         val bottomBarButtons = loadButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
         val titleBarActions = loadButtonConfig(
             preferenceName = TITLE_BAR_ACTION_PREFS,

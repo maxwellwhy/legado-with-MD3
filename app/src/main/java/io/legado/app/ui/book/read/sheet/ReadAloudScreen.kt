@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -60,6 +61,14 @@ fun ReadAloudContent(
     onShowTimerSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LegadoTheme.isWenku8) {
+        io.legado.app.feature.readaloud.wenku8.Wenku8ListeningRoute(
+            reader = true, onDismiss = onDismissRequest, onOfflineSettings = { onIntent(ReadBookIntent.OpenTtsEnginesAndVoices) },
+            showHeader = false,
+            modifier = modifier.heightIn(max = 560.dp),
+        )
+        return
+    }
     val ttsSpeechRate = state.readAloudTtsSpeechRate
     val speedMax = ReadAloudSpeedLimit.sliderMax(state.readAloudMaxPlaybackSpeed)
     val speedValue = ttsSpeechRate.coerceIn(0, speedMax)

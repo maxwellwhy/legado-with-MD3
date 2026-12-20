@@ -201,7 +201,7 @@ internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = l
     ReadMenuButtonInfo(
         "read_aloud",
         Icons.Default.RecordVoiceOver,
-        context.getString(R.string.read_aloud),
+        context.getString(R.string.aloud_config),
     ),
     ReadMenuButtonInfo("setting", Icons.Default.Settings, context.getString(R.string.setting)),
     ReadMenuButtonInfo("addBookmark", Icons.Default.Bookmark, context.getString(R.string.bookmark)),
@@ -416,17 +416,12 @@ internal fun buildReadMenuActionDefs(
                 onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
             },
         ) {
-            if (state.isReadAloudRunning) {
-                onIntent(ReadBookIntent.ReadAloudAction)
-            } else {
-                onIntent(ReadBookIntent.ToggleReadAloud)
-                onIntent(ReadBookIntent.HideMenu)
-            }
+            onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
         },
         def("setting") {
             onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle))
         },
-        def("addBookmark") {
+        def("addBookmark", onLongClick = { onIntent(ReadBookIntent.OpenBookmarks) }) {
             onIntent(ReadBookIntent.AddBookmark)
         },
         def("theme") {

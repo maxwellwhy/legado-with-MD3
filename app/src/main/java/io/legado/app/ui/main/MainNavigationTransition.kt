@@ -11,6 +11,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -69,18 +70,39 @@ internal fun AnimatedContentTransitionScope<Scene<NavKey>>.navigationPreset(
     forward: Boolean,
     layoutDirection: LayoutDirection,
     swipeEdge: Int? = null,
+    wenku8: Boolean = false,
+    motionEnabled: Boolean = true,
     enabled: Boolean = true,
 ): ContentTransform? {
-    if (!enabled) {
+    if (!enabled || !motionEnabled) {
         return EnterTransition.None togetherWith ExitTransition.None
     }
     if (initialState !is NavigationPageScene || targetState !is NavigationPageScene) return null
     val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+    if (wenku8) {
+        return comfortablePageTransform(forward)
+    }
     return when (style) {
         NavigationAnimationStyle.Default -> null
         NavigationAnimationStyle.Miuix -> sidePushTransform(forward, direction, swipeEdge != null)
         NavigationAnimationStyle.Scale -> if (forward) sidePushTransform(true, direction, false)
             else scaleTransform(direction, swipeEdge)
+    }
+}
+
+/** Fade only the upper surface, so the window never shows through two translucent pages.
+ * Explicit alpha transitions keep NavDisplay lifecycle/predictive cancellation seekable.
+ */
+internal fun comfortablePageTransform(forward: Boolean, motionEnabled: Boolean = true): ContentTransform {
+    if (!motionEnabled) return EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+    val spec = tween<Float>(
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8Motion.Page,
+        easing = io.legado.app.core.designsystem.wenku8.chrome.Wenku8Motion.Ease,
+    )
+    return if (forward) {
+        (fadeIn(spec) togetherWith fadeOut(spec, targetAlpha = 1f)).apply { targetContentZIndex = 1f }
+    } else {
+        (fadeIn(spec, initialAlpha = 1f) togetherWith fadeOut(spec)).apply { targetContentZIndex = -1f }
     }
 }
 
@@ -124,12 +146,16 @@ private fun scaleTransform(direction: Int, swipeEdge: Int?): ContentTransform {
     return EnterTransition.None togetherWith exit
 }
 
+internal object ReaderComfortTransitionKey : androidx.navigation3.runtime.NavMetadataKey<Boolean>
+
 internal class NavigationPageSceneDecorator(private val displayLeft: FloatState) : SceneDecoratorStrategy<NavKey> {
     override fun SceneDecoratorStrategyScope<NavKey>.decorateScene(scene: Scene<NavKey>): Scene<NavKey> {
         if (scene is ListDetailScene || scene.entries.size != 1 ||
-            scene.metadata[NavDisplay.TransitionKey] != null ||
-            scene.metadata[NavDisplay.PopTransitionKey] != null ||
-            scene.metadata[NavDisplay.PredictivePopTransitionKey] != null
+            (scene.metadata[ReaderComfortTransitionKey] != true && (
+                scene.metadata[NavDisplay.TransitionKey] != null ||
+                scene.metadata[NavDisplay.PopTransitionKey] != null ||
+                scene.metadata[NavDisplay.PredictivePopTransitionKey] != null
+            ))
         ) return scene
         return NavigationPageScene(scene, displayLeft)
     }
@@ -141,16 +167,22 @@ internal data class NavigationPageScene(
 ) : Scene<NavKey> by scene {
     override val content: @Composable () -> Unit = {
         val appShell = LocalAppUiConfiguration.current.appShell
-        val modifier = if (!appShell.navigationAnimationEnabled) {
-            Modifier
+        if (LegadoTheme.isWenku8 && appShell.navigationAnimationEnabled) {
+            io.legado.app.core.designsystem.wenku8.effects.Wenku8SceneMotion(
+                LocalNavAnimatedContentScope.current.transition,
+            ) { scene.content() }
         } else {
-            when (appShell.navigationAnimationStyle) {
+            val modifier = if (!appShell.navigationAnimationEnabled) {
+                Modifier
+            } else {
+                when (appShell.navigationAnimationStyle) {
                 NavigationAnimationStyle.Default -> Modifier
                 NavigationAnimationStyle.Miuix -> Modifier.fillMaxSize().sidePushSurface(displayLeft)
                 NavigationAnimationStyle.Scale -> Modifier.fillMaxSize().scalePageCorners()
+                }
             }
+            Box(modifier, propagateMinConstraints = true) { scene.content() }
         }
-        Box(modifier, propagateMinConstraints = true) { scene.content() }
     }
 }
 

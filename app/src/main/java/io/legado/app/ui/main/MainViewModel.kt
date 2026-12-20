@@ -118,6 +118,8 @@ private fun buildMainUiState(
         navIconExplore = appShell.navIconExplore,
         navIconRss = appShell.navIconRss,
         navIconMy = appShell.navIconMy,
+        navIconBookmarks = appShell.navIconBookmarks,
+        navIconBookmarksSelected = appShell.navIconBookmarksSelected,
         navIconHomeSelected = appShell.navIconHomeSelected,
         navIconBookshelfSelected = appShell.navIconBookshelfSelected,
         navIconExploreSelected = appShell.navIconExploreSelected,

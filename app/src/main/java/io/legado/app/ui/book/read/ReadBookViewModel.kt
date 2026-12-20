@@ -179,6 +179,7 @@ class ReadBookViewModel(
     val effects = _effects.asSharedFlow()
     private var composePagePosition: ReaderChapterPagePosition? = null
     @Volatile private var composePageContext: ReaderPageContext? = null
+    @Volatile private var composeNextPageContext: ReaderPageContext? = null
     private var composeProgressJob: Job? = null
     private var readBookSyncJob: Job? = null
     private val _readAloudProgress = MutableStateFlow(currentReadAloudProgress())
@@ -419,6 +420,8 @@ class ReadBookViewModel(
         scope = viewModelScope,
         host = object : ReadBookmarkDelegate.Host {
             override val currentCanvasPage: ReaderPageContext? get() = composePageContext
+            override val nextCanvasPage: ReaderPageContext? get() = composeNextPageContext
+            override val currentExcerptSelection get() = _uiState.value.findSheet<ReadBookSheet.BookmarkExcerpt>()?.selection
 
             override fun setActiveSheet(sheet: ReadBookSheet?) = _uiState.update {
                 it.copy(menuState = ReadBookMenuState()).withSheet(sheet)
@@ -997,6 +1000,8 @@ class ReadBookViewModel(
             is ReadBookIntent.SureSyncProgress -> ReadBook.setProgress(intent.progress)
             is ReadBookIntent.AddBookmark -> bookmarkDelegate.addForCurrentPage()
             is ReadBookIntent.ToggleBookmark -> bookmarkDelegate.toggleForCurrentPage()
+            is ReadBookIntent.SaveBookmarkExcerpt -> bookmarkDelegate.saveExcerpt(intent.start, intent.end, intent.note)
+            is ReadBookIntent.EditSavedBookmark -> bookmarkDelegate.editSaved(intent.id)
             is ReadBookIntent.SaveBookmark -> bookmarkDelegate.save(intent.bookmark)
             is ReadBookIntent.DeleteBookmark -> bookmarkDelegate.delete(intent.bookmark)
             is ReadBookIntent.CancelSelect -> _effects.tryEmit(ReadBookEffect.CancelSelect)
@@ -1079,6 +1084,9 @@ class ReadBookViewModel(
             }
             is ReadBookIntent.OpenBookInfoDirect -> openBookInfoDirect()
 
+            is ReadBookIntent.OpenBookmarks -> openBookNavigation(ReaderBookSheetTab.Bookmarks) {
+                ReadBookEffect.OpenChapterList(it.bookUrl, initialPage = 1)
+            }
             is ReadBookIntent.OpenChapterList -> openBookNavigation(ReaderBookSheetTab.Toc) {
                 ReadBookEffect.OpenChapterList(it.bookUrl)
             }
@@ -2523,9 +2531,10 @@ class ReadBookViewModel(
 
     fun refreshSeekState() = publishSeek()
 
-    fun updateComposeReaderPage(position: ReaderChapterPagePosition?, pageContext: ReaderPageContext?) {
+    fun updateComposeReaderPage(position: ReaderChapterPagePosition?, pageContext: ReaderPageContext?, nextPageContext: ReaderPageContext? = null) {
         composePagePosition = position
         composePageContext = pageContext
+        composeNextPageContext = nextPageContext
         if (position == null || position.chapterIndex != ReadBook.durChapterIndex) return
         // 滚动热路径每次跨页都会调用，所以延迟到节拍间隙再发布，不与滚动争主线程。
         // 发布只写 [seekState]（底栏进度条与锚点胶囊各自收集，见 ReadSeekUiState）；

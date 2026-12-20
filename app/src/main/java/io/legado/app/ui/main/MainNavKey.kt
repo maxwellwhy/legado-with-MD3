@@ -81,6 +81,9 @@ data class MainRouteSettingsTarget(val settingId: String) : MainRoute
 data class MainRouteSettingsReadTarget(val settingId: String) : MainRoute
 
 @Serializable
+data object MainRouteSettingsPerformance : MainRoute
+
+@Serializable
 data object MainRouteSettingsOther : MainRoute
 
 @Serializable

@@ -37,6 +37,8 @@ class ReadAloudMorphState(
     val progress: Animatable<Float, AnimationVector1D>,
     private val density: Density,
 ) {
+    internal var archiveMotion by mutableStateOf(false)
+    internal var motionEnabled by mutableStateOf(true)
 
     /** 播放面展开后的目标矩形（宿主容器，即整窗）。 */
     var screenBounds by mutableStateOf(Rect.Zero)
@@ -278,13 +280,18 @@ class ReadAloudMorphState(
         // 兜底：万一拖动手势没走到 end/cancel（例如中途被取消），别让内容层一直放行触摸。
         dragging = false
         val clamped = target.coerceIn(0f, 1f)
+        if (!motionEnabled) {
+            progress.snapTo(clamped)
+            fadeOnlyOpening = false
+            return
+        }
         val velocity =
             if (initialVelocity == 0f && progress.isRunning) progress.velocity else initialVelocity
         progress.animateTo(
             targetValue = clamped,
             // 所有入口共用同一动力学，避免 tween 与弹簧切换时节奏断裂。
             // 两端高精度收敛，沿用当前速度处理动画中断与手势接管。
-            animationSpec = SETTLE_SPEC,
+            animationSpec = if (archiveMotion) ARCHIVE_SETTLE_SPEC else SETTLE_SPEC,
             initialVelocity = computeMorphSettleVelocity(progress.value, clamped, velocity),
         )
         // 弹簧可能有微小残差，收尾对齐，保证 [expanded] 与内容可见度判定稳定。
@@ -293,6 +300,8 @@ class ReadAloudMorphState(
     }
 
     private companion object {
+        val ARCHIVE_SETTLE_SPEC =
+            spring<Float>(dampingRatio = .723f, stiffness = 421.875f, visibilityThreshold = .0001f)
         /** 临界阻尼，手势结算两端保持相同手感。 */
         // 默认 0.01 的残差在封面横向路径上仍可达数像素，不能直接当作到位。
         val SETTLE_SPEC =
@@ -309,10 +318,17 @@ fun rememberReadAloudMorphState(
     initialProgress: Float = 0f,
 ): ReadAloudMorphState {
     val density = LocalDensity.current
-    return remember(density) {
+    val archive = io.legado.app.ui.theme.LegadoTheme.isWenku8
+    val effects = io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects()
+    val state = remember(density) {
         ReadAloudMorphState(
             progress = Animatable(initialProgress),
             density = density,
         )
     }
+    androidx.compose.runtime.SideEffect {
+        state.archiveMotion = archive
+        state.motionEnabled = !archive || effects.motion
+    }
+    return state
 }

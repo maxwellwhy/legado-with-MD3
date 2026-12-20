@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
+import io.legado.app.data.entities.readRecord.activeReadTime
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPaddingOnlyVertical
@@ -1002,6 +1003,7 @@ fun LazyListScope.renderListByMode(
                                     ReadRecordItem(
                                         detail,
                                         loadBookCover,
+                                        progress = state.bookProgress[detail.bookName to detail.bookAuthor],
                                         onClick = {
                                             if (inSelectionMode) {
                                                 onToggleSelection(itemKey)
@@ -1064,6 +1066,7 @@ fun LazyListScope.renderListByMode(
                                 val itemContent: @Composable (Modifier) -> Unit = { modifier ->
                                     TimelineSessionItem(
                                         item = TimelineItem(session, true),
+                                        progress = state.bookProgress[session.bookName to session.bookAuthor],
                                         onBookClick = { bookName, bookAuthor ->
                                             if (inSelectionMode) {
                                                 onToggleSelection(itemKey)
@@ -1112,6 +1115,7 @@ fun LazyListScope.renderListByMode(
                 val itemContent: @Composable (Modifier) -> Unit = { modifier ->
                     LatestReadItem(
                         record = record,
+                        progress = state.bookProgress[record.bookName to record.bookAuthor],
                         loadBookCover = loadBookCover,
                         onClick = {
                             if (inSelectionMode) {
@@ -1168,7 +1172,8 @@ fun LatestReadItem(
     onLongClick: () -> Unit = {},
     inSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    progress: ReadRecordProgressUi? = null,
 ) {
     var coverPath by remember { mutableStateOf<String?>(null) }
 
@@ -1267,6 +1272,7 @@ fun LatestReadItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (!locked) ReadRecordProgressLabels(progress)
         }
     }
 }
@@ -1280,12 +1286,13 @@ fun TimelineSessionItem(
     onLongClick: () -> Unit = {},
     inSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    progress: ReadRecordProgressUi? = null,
 ) {
     val session = item.session
     var coverPath by remember { mutableStateOf<String?>(null) }
     val loadingText = stringResource(R.string.loading)
-    val fallbackChapterTitle = stringResource(R.string.chapter_index_format, session.words)
+    val fallbackChapterTitle = stringResource(R.string.chapter_index_format, session.words + 1)
     var chapterTitle by remember { mutableStateOf<String?>(loadingText) }
 
     LaunchedEffect(session.bookName, session.bookAuthor, session.words, fallbackChapterTitle) {
@@ -1299,7 +1306,7 @@ fun TimelineSessionItem(
         .format(DateTimeFormatter.ofPattern("HH:mm"))
     val unknownAuthor = stringResource(R.string.unknown_author)
     val author = session.bookAuthor.ifBlank { unknownAuthor }
-    val duration = formatDuring(session.endTime - session.startTime)
+    val duration = formatDuring(session.activeReadTime)
     val itemDescription = stringResource(
         R.string.a11y_read_record_timeline_item,
         session.bookName,
@@ -1419,6 +1426,10 @@ fun TimelineSessionItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (!locked) ReadRecordProgressLabels(progress?.copy(
+                        currentChapterIndex = session.words, currentChapterProgress = session.chapterProgress,
+                        currentChapterTitle = progress.currentChapterTitle.takeIf { progress.currentChapterIndex == session.words },
+                        currentTotalChapters = progress.currentTotalChapters.takeIf { progress.currentChapterIndex == session.words }))
                 }
             }
         }
@@ -1433,7 +1444,8 @@ fun ReadRecordItem(
     onLongClick: () -> Unit = {},
     inSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    progress: ReadRecordProgressUi? = null,
 ) {
     var coverPath by remember { mutableStateOf<String?>(null) }
 
@@ -1517,6 +1529,7 @@ fun ReadRecordItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!locked) ReadRecordProgressLabels(progress)
         }
     }
 }

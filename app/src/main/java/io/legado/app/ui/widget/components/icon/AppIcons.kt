@@ -397,6 +397,7 @@ object AppIcons {
             ComposeEngine.Oxygen -> when (destination) {
                 MainDestination.Home -> MaterialSymbols.Home
                 MainDestination.Bookshelf -> MaterialSymbols.LibraryBooks
+                MainDestination.Bookmarks -> Icons.Default.Bookmark
                 MainDestination.Explore -> MaterialSymbols.Explore
                 MainDestination.Rss -> MaterialSymbols.RssFeed
                 MainDestination.My -> MaterialSymbols.Person
@@ -405,6 +406,7 @@ object AppIcons {
             ComposeEngine.Miuix -> when (destination) {
                 MainDestination.Home -> MiuixIcons.Regular.ContactsBook
                 MainDestination.Bookshelf -> MiuixIcons.Regular.Notes
+                MainDestination.Bookmarks -> MiuixIcons.Regular.Pin
                 MainDestination.Explore -> MiuixIcons.Regular.Album
                 MainDestination.Rss -> MiuixIcons.Regular.Favorites
                 MainDestination.My -> MiuixIcons.Regular.Settings
@@ -413,6 +415,8 @@ object AppIcons {
             ComposeEngine.Coui -> when (destination) {
                 MainDestination.Home -> CouiIcons.Filled.Grid
                 MainDestination.Bookshelf -> CouiIcons.Filled.BookOpen
+                MainDestination.Bookmarks ->
+                    if (selected) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder
                 MainDestination.Explore ->
                     if (selected) CouiIcons.Filled.WandSpark else CouiIcons.Outlined.WandSpark
 

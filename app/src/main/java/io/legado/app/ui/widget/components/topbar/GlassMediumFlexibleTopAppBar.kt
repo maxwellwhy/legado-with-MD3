@@ -62,7 +62,7 @@ fun GlassMediumFlexibleTopAppBar(
 
     if (LocalAppUiConfiguration.current.theme.appTheme == "wenku8") {
         io.legado.app.core.designsystem.wenku8.chrome.Wenku8TopBar(
-            title, modifier, subtitle, navigationIcon, actions, bottomContent, archiveCode,
+            title, modifier, subtitle, navigationIcon ?: {}, actions, bottomContent, archiveCode,
         )
         return
     }

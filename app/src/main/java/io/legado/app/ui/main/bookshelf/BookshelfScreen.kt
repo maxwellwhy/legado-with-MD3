@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -1511,6 +1510,7 @@ internal fun BookshelfTopBar(
     bottomContent: @Composable ColumnScope.() -> Unit = {}
 ) {
     val searchContentDescription = stringResource(R.string.search)
+    val exitEditModeDescription = stringResource(R.string.cancel_select)
     val filterContentDescription = stringResource(R.string.bookshelf_filter)
     val searchFirst = uiState.settings.bookshelfSearchActionDirectToSearch
     GlassMediumFlexibleTopAppBar(
@@ -2205,6 +2205,7 @@ fun BookshelfPage(
             immersive = immersiveGrid,
         )
         val verticalSpacing = if (isGridMode) gridSpacing else 0.dp
+        val isWenku8 = LegadoTheme.isWenku8
         val diagonalHeight = diagonalBookshelfHeaderHeight(
             viewportHeight = diagonalViewportHeight,
             spacing = BookshelfLeadingVerticalPadding * 2 + verticalSpacing,
@@ -2250,7 +2251,7 @@ fun BookshelfPage(
             showFastScroll = showFastScroll,
             leadingItemHeight = leadingItemHeight,
         ) {
-            if (discoveryLayout && LegadoTheme.isWenku8) {
+            if (discoveryLayout && isWenku8) {
                 item(key = "wenku8-discovery-header", span = { GridItemSpan(maxLineSpan) }) {
                     Wenku8ShelfDiscoveryHeader(
                         showShelf = uiState.settings.wenku8ShowArchiveShelf && !uiState.isSearch,

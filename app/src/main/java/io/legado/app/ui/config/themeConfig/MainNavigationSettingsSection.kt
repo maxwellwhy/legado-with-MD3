@@ -164,7 +164,7 @@ internal fun MainNavigationOrderSheet(
                 val visibilityLabel = stringResource(R.string.theme_navigation_item_visibility, title)
                 val canChangeVisibility = when (destination) {
                     MainDestination.Home, MainDestination.Explore, MainDestination.Rss -> true
-                    MainDestination.Bookshelf, MainDestination.My -> false
+                    MainDestination.Bookshelf, MainDestination.Bookmarks, MainDestination.My -> false
                 }
                 ReorderableItem(reorderableState, key = destination.route) { isDragging ->
                     NormalCard(
@@ -228,5 +228,5 @@ private fun MainDestination.isVisible(settings: AppShellSettings): Boolean = whe
     MainDestination.Home -> settings.showHome
     MainDestination.Explore -> settings.showDiscovery
     MainDestination.Rss -> settings.showRss
-    MainDestination.Bookshelf, MainDestination.My -> true
+    MainDestination.Bookshelf, MainDestination.Bookmarks, MainDestination.My -> true
 }

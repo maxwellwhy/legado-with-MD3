@@ -35,7 +35,7 @@ fun GlassTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (io.legado.app.ui.theme.LocalAppUiConfiguration.current.theme.appTheme == "wenku8") {
-        io.legado.app.core.designsystem.wenku8.chrome.Wenku8TopBar(title, modifier, navigationIcon = navigationIcon, actions = actions)
+        io.legado.app.core.designsystem.wenku8.chrome.Wenku8TopBar(title, modifier, navigationIcon = navigationIcon ?: {}, actions = actions)
         return
     }
     val hazeState = LocalHazeState.current

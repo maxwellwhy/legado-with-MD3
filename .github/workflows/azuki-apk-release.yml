@@ -1,0 +1,81 @@
+name: Azuki APK Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: '产品变体'
+        required: true
+        type: choice
+        options:
+          - appCore
+          - appComic
+        default: appCore
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    env:
+      PRODUCT: ${{ github.event.inputs.product }}
+      PRODUCT_TAG: "${{ github.event.inputs.product == 'appComic' && 'comic' || 'core' }}"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          ref: azuki
+          fetch-depth: 0
+          submodules: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Clear 18PlusList.txt
+        run: |
+          echo "" > $GITHUB_WORKSPACE/app/src/main/assets/18PlusList.txt
+
+      - name: Remove Aliyun mirrors (unreliable in CI)
+        run: |
+          sed -i '/maven.aliyun.com/d' settings.gradle
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          PRODUCT_CAP=$(echo "$PRODUCT" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
+          bash scripts/run-gradle-with-retry.sh ./gradlew assemble${PRODUCT_CAP}Debug -PenableAbiSplits=false --no-daemon --no-configuration-cache
+        env:
+          COMMIT_NUMBER: ${{ github.run_number }}
+          APP_VERSION_NAME: debug-${{ github.run_number }}
+
+      - name: Publish prerelease with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${PRODUCT}/debug"
+          cd "$APK_PATH"
+          APK_COUNT=$(find . -maxdepth 1 -name "*.apk" | wc -l | tr -d ' ')
+          if [ "$APK_COUNT" -ne 1 ]; then
+            echo "预期 1 个 universal APK，实际 $APK_COUNT 个"
+            exit 1
+          fi
+          APK_NAME="azuki-debug-${GITHUB_RUN_NUMBER}-${PRODUCT_TAG}-universal.apk"
+          mv -- *.apk "$APK_NAME"
+          TAG="azuki-debug-${GITHUB_RUN_NUMBER}-${PRODUCT_TAG}"
+          gh release create "$TAG" "$APK_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target azuki \
+            --prerelease \
+            --title "Azuki debug ${GITHUB_RUN_NUMBER} (${PRODUCT_TAG})" \
+            --notes "Azuki 换基座验收包：universal APK，包名带 .debug 后缀，与现用版本并存。"
+          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"

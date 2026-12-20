@@ -1,7 +1,14 @@
 package io.legado.app.domain.model.settings
 
 data class ThemeSettings(
-    val appTheme: String = "0",
+    val appTheme: String = "wenku8",
+    val wenku8GlassBlur: Float = 8f,
+    val wenku8GlassOpacity: Float = .87f,
+    val wenku8LowPerformance: Boolean = false,
+    val wenku8RetainedEffects: Int = 0,
+    val wenku8RefreshRate: Int = 0,
+    val readerRefreshRate: Int = 30,
+    val wenku8ReducedEffects: Boolean = false,
     val useMiuixMonet: Boolean = false,
     val isPureBlack: Boolean = false,
     val paletteStyle: String = "tonalSpot",

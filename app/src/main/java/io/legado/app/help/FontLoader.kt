@@ -80,7 +80,9 @@ data class FontScanResult(
  * 否则用户配置了字体文件夹之后就再也看不到导入的字体。
  */
 fun scanFontFiles(context: Context, folderUri: Uri?): FontScanResult {
-    val privateFonts = fontDir(context)?.listFileDocs { isFontFileName(it.name) }.orEmpty()
+    val bundled = bundledReadingFont(context)?.let { listOf(FileDoc.fromFile(it)) }.orEmpty()
+    val privateFonts = (fontDir(context)?.listFileDocs { isFontFileName(it.name) }.orEmpty() + bundled)
+        .distinctBy { it.name }
     if (folderUri == null) {
         return FontScanResult(privateFonts, FontFolderRead.NotConfigured)
     }
@@ -193,4 +195,36 @@ private fun readTreeFontFolder(context: Context, folderUri: Uri): FontFolderRead
         AppLog.put("字体文件夹不可访问: $folderUri", lastError)
         FontFolderRead.Unreadable
     }
+}
+
+const val BUNDLED_READING_FONT = "asset://font/fz_jingkai.ttf"
+
+internal const val BUNDLED_READING_FONT_FILE_NAME = "方正精楷简体.ttf"
+
+/** A display alias keeps existing selected file paths and exported styles valid. */
+internal fun fontDisplayName(name: String): String =
+    if (name == BUNDLED_READING_FONT_FILE_NAME) "楷体" else name
+private val bundledFontLock = Any()
+
+/** Called by the font scanner on Dispatchers.IO. A normal private file works with
+ * reader rendering, previews and style-package export without any storage grants.
+ */
+internal fun bundledReadingFont(context: Context): File? = synchronized(bundledFontLock) {
+    runCatching {
+        val directory = File(context.filesDir, "bundled-fonts").apply { check(isDirectory || mkdirs()) }
+        val target = File(directory, BUNDLED_READING_FONT_FILE_NAME)
+        if (!target.isFile || target.length() != 5197860L) {
+            val temporary = File(directory, "$BUNDLED_READING_FONT_FILE_NAME.tmp")
+            try {
+                context.assets.open("font/fz_jingkai.ttf").use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(temporary.length() == 5197860L)
+                check(temporary.renameTo(target))
+            } finally {
+                temporary.delete()
+            }
+        }
+        target
+    }.onFailure { AppLog.put("加载内置字体失败", it) }.getOrNull()
 }

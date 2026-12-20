@@ -256,7 +256,12 @@ fun ReaderCanvasSurface(
     /** 宿主要求建立选区（全文搜索命中）：旧 View 的命中就是一次真选区，带手柄与菜单。 */
     externalSelections: Flow<ReaderSelection>,
     onVisibleBodyTextPositionProvider: ((() -> ReaderVisibleTextPosition?)?) -> Unit,
+    listeningDoubleTapEnabled: () -> Boolean = { false },
+    onTextDoubleTap: (chapterIndex: Int, chapterPosition: Int) -> Unit = { _, _ -> },
 ) {
+    val archivePaperEnabled = LegadoTheme.isWenku8 && transitionMode == ReaderTransitionMode.COVER &&
+        !isEInkMode && io.legado.app.core.designsystem.wenku8.effects.rememberWenku8Effects().spatial
+
     // 所有翻页同步换窗：宿主回调直接返回新窗口，先写入 pending 供绘制与
     // 手势立即使用；宿主 StateFlow 回声（同一实例）或外部窗口变化会将其清除。
     // 对照旧 View 版 ContentTextView.scroll 的同步折算语义。
@@ -343,6 +348,12 @@ fun ReaderCanvasSurface(
     val latestSelectionEnabled by rememberUpdatedState(selectionEnabled)
     val latestTapActionGrid by rememberUpdatedState(tapActionGrid)
     val latestTapAction by rememberUpdatedState(onTapAction)
+    val latestListeningDoubleTapEnabled by rememberUpdatedState(listeningDoubleTapEnabled)
+    val latestTextDoubleTap by rememberUpdatedState(onTextDoubleTap)
+    var pendingTextTap by remember { mutableStateOf<Job?>(null) }
+    var lastTextTapTime by remember { mutableStateOf(0L) }
+    var lastTextTapPoint by remember { mutableStateOf(Offset.Zero) }
+    var lastTextTapParagraph by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val latestReaderInteraction by rememberUpdatedState(onReaderInteraction)
     val latestNoAnimationScrollPage by rememberUpdatedState(noAnimationScrollPage)
     // 手势协程长驻，速度挡位必须现读，否则改挡后要等下次重组/手势重启才生效。
@@ -1614,16 +1625,35 @@ fun ReaderCanvasSurface(
                     } else {
                         hitElement?.let(onElementClick) == true
                     }
-                    if (elementHandled) {
-                        // Element actions take precedence over reader tap zones.
-                    } else dispatchTapAction(
-                        latestTapActionGrid.actionAt(
-                            down.position.x,
-                            down.position.y,
-                            size.width.toFloat(),
-                            size.height.toFloat(),
+                    if (!elementHandled) {
+                        val action = latestTapActionGrid.actionAt(
+                            down.position.x, down.position.y, size.width.toFloat(), size.height.toFloat(),
                         )
-                    )
+                        if (hitPage != null && hitElement is ReaderElement.Text &&
+                            !hitElement.emphasized && latestListeningDoubleTapEnabled()) {
+                            val paragraph = hitPage.id.chapterIndex to hitElement.paragraphIndex
+                            val elapsed = down.uptimeMillis - lastTextTapTime
+                            val doubleTap = pendingTextTap?.isActive == true && paragraph == lastTextTapParagraph &&
+                                elapsed in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
+                                (down.position - lastTextTapPoint).getDistance() <= pageTouchSlop * 4
+                            pendingTextTap?.cancel()
+                            if (doubleTap) {
+                                lastTextTapParagraph = null
+                                latestTextDoubleTap(hitPage.id.chapterIndex, hitElement.chapterPosition)
+                            } else {
+                                lastTextTapTime = down.uptimeMillis
+                                lastTextTapPoint = down.position
+                                lastTextTapParagraph = paragraph
+                                pendingTextTap = animationScope.launch {
+                                    delay(viewConfiguration.doubleTapTimeoutMillis)
+                                    dispatchTapAction(action)
+                                }
+                            }
+                        } else {
+                            pendingTextTap?.cancel()
+                            dispatchTapAction(action)
+                        }
+                    }
                 }
             }
         }) {
@@ -1706,6 +1736,30 @@ fun ReaderCanvasSurface(
                     selectionColor, textAccentColor, Modifier.fillMaxSize(), textSelection,
                     selectionPreviewStyle, cachedImage, loadImage, redrawSignal = redrawSignal)
             }
+        } else if (archivePaperEnabled && composedTurnDirection != null &&
+            (if (composedTurnDirection == ReaderTurnDirection.NEXT) pages.next else pages.previous) != null) {
+            val targetPage = requireNotNull(if (composedTurnDirection == ReaderTurnDirection.NEXT) pages.next else pages.previous)
+            io.legado.app.feature.reader.components.archive.Wenku8ReaderPaper(
+                next = composedTurnDirection == ReaderTurnDirection.NEXT,
+                progress = {
+                    ReaderPageTransitionPolicy.forComposedWindow(transition.copy(offsetPx = displayOffset),
+                        current.id, committedTurnPageId).progress
+                },
+                currentLayer = baseSnapshotLayer,
+                targetLayer = revealSnapshotLayer,
+                redrawSignal = redrawSignal,
+                paper = backgroundColor,
+                current = {
+                    ReaderPageCanvas(current, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
+                        selectionColor, textAccentColor, Modifier.fillMaxSize(), textSelection,
+                        selectionPreviewStyle, cachedImage, loadImage, redrawSignal = redrawSignal)
+                },
+                target = {
+                    ReaderPageCanvas(targetPage, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
+                        selectionColor, textAccentColor, Modifier.fillMaxSize(), textSelection,
+                        selectionPreviewStyle, cachedImage, loadImage, redrawSignal = redrawSignal)
+                },
+            )
         } else if (transitionMode == ReaderTransitionMode.SIMULATION && composedTurnDirection != null) {
             SimulationPageStack(
                 redrawSignal = redrawSignal,
@@ -1822,7 +1876,7 @@ fun ReaderCanvasSurface(
                 }
             }
         }
-        if ((transitionMode == ReaderTransitionMode.COVER || transitionMode == ReaderTransitionMode.PARALLAX) &&
+        if (!archivePaperEnabled && (transitionMode == ReaderTransitionMode.COVER || transitionMode == ReaderTransitionMode.PARALLAX) &&
             composedTurnDirection != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val direction = transition.direction ?: return@Canvas

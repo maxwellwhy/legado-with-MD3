@@ -138,7 +138,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 137,
+    version = 138,
     exportSchema = true,
     entities = [Book::class, BookSeries::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -288,12 +288,13 @@ val appDb by lazy {
         // highlight_rules 新增四列夜间颜色：可空（null = 跟随白天那一栏），老规则读回来
         // 四列都是 NULL，解析口径见 HighlightRule.colorsFor。
         AutoMigration(from = 134, to = 135),
-        // books 新增 seriesId / seriesOrder 两列：书架折叠收纳（同系列多卷）的归属与卷序，
-        // 默认空串 + 0 = 未收纳，老数据读回来与旧行为一致。
+        // books 新增 seriesId / seriesOrder 两列：书架折叠收纳（同系列多卷）的归属与卷序。
         AutoMigration(from = 135, to = 136),
         // 新增 book_series 表：折叠收纳系列的独立封面（系列归属仍在 books.seriesId）。
-        // 纯建表，AutoMigration 可以处理。
         AutoMigration(from = 136, to = 137),
+        // v138 为 Azuki 换基座合并版：readRecordSession 每日统计五列（Azuki v135/136）
+        // 与上游 v135-137 的列/表取并集，136→138 与 137→138 手工迁移见
+        // DatabaseMigrations（条件补列，兼容 Azuki 与 MD3 两种 v136 形态）。
     ]
 )
 abstract class AppDatabase : RoomDatabase() {

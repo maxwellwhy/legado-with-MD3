@@ -1,5 +1,9 @@
 package io.legado.app.di
 
+import org.koin.android.ext.koin.androidContext
+import io.legado.app.domain.gateway.ExcerptExportGateway
+import io.legado.app.data.repository.ExcerptExportRepository
+import io.legado.app.feature.bookmarks.export.ExportAllExcerptsViewModel
 import android.os.Build
 import io.legado.app.data.repository.manga.translation.MangaTranslationRepository
 import io.legado.app.domain.gateway.MangaTranslationGateway
@@ -315,6 +319,7 @@ import io.legado.app.ui.config.otherConfig.OtherConfigViewModel
 import io.legado.app.ui.config.privateConfig.PrivateConfigViewModel
 import io.legado.app.ui.config.readConfig.ApplyReadSettingUseCase
 import io.legado.app.ui.config.readConfig.ReadConfigViewModel
+import io.legado.app.feature.performance.PerformanceViewModel
 import io.legado.app.ui.config.themeConfig.ThemeConfigViewModel
 import io.legado.app.ui.config.themeManage.ThemeManageViewModel
 import io.legado.app.ui.config.translation.TranslationConfigViewModel
@@ -376,6 +381,9 @@ val appModule = module {
     single { get<AppDatabase>().ruleSubDao }
 
     singleOf(::ReadRecordRepository)
+    single<io.legado.app.domain.gateway.ReadingDataGateway> {
+        io.legado.app.data.repository.ReadingDataRepository(androidContext(), get())
+    }
     single<HomeDashboardGateway> { HomeDashboardRepository(get(), get()) }
     singleOf(::BookRepository)
     singleOf(::VideoContentRepository)
@@ -403,6 +411,7 @@ val appModule = module {
     singleOf(::RemoteBookRepository)
     singleOf(::SettingsRepository)
     single<AppLocaleGateway> { AppLocaleRepository() }
+    single<ExcerptExportGateway> { ExcerptExportRepository(androidContext(), get(), get()) }
     single<AppShellSettingsGateway> { AppShellSettingsRepository() }
     single<ThemeSettingsGateway> { ThemeSettingsRepository() }
     single<ThemePackageSettingsGateway> { ThemePackageSettingsRepository() }
@@ -653,6 +662,7 @@ val appModule = module {
     viewModelOf(::GroupViewModel)
     viewModelOf(::ReplaceRuleViewModel)
     viewModelOf(::AllBookmarkViewModel)
+    viewModelOf(::ExportAllExcerptsViewModel)
     viewModelOf(::TxtTocRuleViewModel)
     viewModel {
         TxtTocRulePreviewViewModel(
@@ -680,6 +690,7 @@ val appModule = module {
     viewModelOf(::CoverConfigViewModel)
     viewModelOf(::CoverAlbumManageViewModel)
     viewModelOf(::DownloadCacheConfigViewModel)
+    viewModelOf(::PerformanceViewModel)
     viewModelOf(::ThemeConfigViewModel)
     viewModelOf(::ThemeManageViewModel)
     viewModelOf(::OnboardingViewModel)
@@ -782,6 +793,10 @@ val appModule = module {
     viewModelOf(::CloudTtsViewModel)
     viewModelOf(::TtsCacheViewModel)
     singleOf(::ReadAloudPlayerCoordinator)
+    single<io.legado.app.domain.gateway.Wenku8ListeningGateway> {
+        io.legado.app.data.repository.Wenku8ListeningRepository(get(),get(),get(),get(),get(),get())
+    }
+    viewModel { (reader: Boolean) -> io.legado.app.feature.readaloud.wenku8.Wenku8ListeningViewModel(get(),reader) }
     /**
      * 朗读播放界面状态宿主。
      *

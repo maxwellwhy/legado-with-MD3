@@ -41,7 +41,7 @@ class ReadStyleRepository(
             try {
                 val parsed = parseReadStyleConfigList(GSON, configFile.readText()).getOrThrow()
                 if (parsed.isNotEmpty()) {
-                    return parsed
+                    return upgradeDefaultReadingBackground(parsed)
                 }
                 AppLog.put("读取排版配置文件为空列表，回退默认配置")
             } catch (e: Exception) {
@@ -324,7 +324,12 @@ class ReadStyleRepository(
         // 读不到就跳过这一张（原来的写法在这里会抛 FileNotFoundException/EACCES，
         // 被上层捕获后整个导出/分享都失败）。
         val copied = runCatching {
-            if (sourcePath.isContentScheme()) {
+            if (sourcePath == io.legado.app.help.BUNDLED_READING_FONT) {
+                appCtx.assets.open("font/fz_jingkai.ttf").use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                true
+            } else if (sourcePath.isContentScheme()) {
                 appCtx.contentResolver.openInputStream(sourcePath.toUri())?.use { input ->
                     target.outputStream().use { output -> input.copyTo(output) }
                 } != null
@@ -397,3 +402,12 @@ class ReadStyleRepository(
         }
     }
 }
+
+/** Preserve custom styles and indices; upgrade only the unchanged shipped background. */
+internal fun upgradeDefaultReadingBackground(configs: List<ReadBookConfig.Config>): List<ReadBookConfig.Config> =
+    configs.mapIndexed { index, config ->
+        if (index == 0 && config.name == "微信读书" && config.bgType == 0 &&
+            config.bgStr.equals("#ffc0edc6", ignoreCase = true)) {
+            config.copy(name = "浅绿护眼", bgStr = "#E0EDDC")
+        } else config
+    }

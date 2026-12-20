@@ -3,8 +3,12 @@ package io.legado.app.domain.model.settings
 import io.legado.app.data.entities.BookGroup
 
 data class BookshelfSettings(
+    /** 0 tabs, 1 hidden tabs, 2 folders, 3 archive drawer; independent of book layout. */
     val bookGroupStyle: Int = 0,
     val hideEmptyGroups: Boolean = true,
+    val wenku8ShowArchiveShelf: Boolean = true,
+    val wenku8ArchiveShelfBookCount: Int = 12,
+    /** Recent opened/read first: sort 0 = durChapterTime, order 1 = descending. */
     val bookshelfSort: Int = 0,
     val bookshelfSortOrder: Int = 1,
     val showUnread: Boolean = true,
@@ -24,9 +28,9 @@ data class BookshelfSettings(
     val showBookshelfFastScroller: Boolean = false,
     val shouldShowExpandButton: Boolean = false,
     val bookshelfRefreshingLimit: Int = 0,
-    val bookshelfLayoutModePortrait: Int = 1,
+    val bookshelfLayoutModePortrait: Int = 0,
     val bookshelfLayoutGridPortrait: Int = 3,
-    val bookshelfLayoutModeLandscape: Int = 1,
+    val bookshelfLayoutModeLandscape: Int = 0,
     val bookshelfLayoutGridLandscape: Int = 7,
     val bookshelfLayoutListPortrait: Int = 1,
     val bookshelfLayoutListLandscape: Int = 1,

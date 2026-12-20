@@ -37,6 +37,8 @@ class BookshelfSettingsRepository : BookshelfSettingsGateway {
 
 internal fun Preferences.toBookshelfSettings() = BookshelfSettings(
     bookGroupStyle = compatDsInt(PreferKey.bookGroupStyle) ?: 0,
+    wenku8ShowArchiveShelf = compatDsBoolean(PreferKey.wenku8ShowArchiveShelf) ?: true,
+    wenku8ArchiveShelfBookCount = (compatDsInt(PreferKey.wenku8ArchiveShelfBookCount) ?: 12).coerceIn(1, 100),
     hideEmptyGroups = compatDsBoolean(PreferKey.hideEmptyGroups) ?: true,
     bookshelfSort = compatDsInt(PreferKey.bookshelfSort) ?: 0,
     bookshelfSortOrder = compatDsInt(PreferKey.bookshelfSortOrder) ?: 1,
@@ -57,9 +59,9 @@ internal fun Preferences.toBookshelfSettings() = BookshelfSettings(
     showBookshelfFastScroller = compatDsBoolean(PreferKey.showBookshelfFastScroller) ?: false,
     shouldShowExpandButton = compatDsBoolean(PreferKey.shouldShowExpandButton) ?: false,
     bookshelfRefreshingLimit = compatDsInt(PreferKey.bookshelfRefreshingLimit) ?: 0,
-    bookshelfLayoutModePortrait = compatDsInt(PreferKey.bookshelfLayoutModePortrait) ?: 1,
+    bookshelfLayoutModePortrait = compatDsInt(PreferKey.bookshelfLayoutModePortrait) ?: 0,
     bookshelfLayoutGridPortrait = compatDsInt(PreferKey.bookshelfLayoutGridPortrait) ?: 3,
-    bookshelfLayoutModeLandscape = compatDsInt(PreferKey.bookshelfLayoutModeLandscape) ?: 1,
+    bookshelfLayoutModeLandscape = compatDsInt(PreferKey.bookshelfLayoutModeLandscape) ?: 0,
     bookshelfLayoutGridLandscape = compatDsInt(PreferKey.bookshelfLayoutGridLandscape) ?: 7,
     bookshelfLayoutListPortrait = compatDsInt(PreferKey.bookshelfLayoutListPortrait) ?: 1,
     bookshelfLayoutListLandscape = compatDsInt(PreferKey.bookshelfLayoutListLandscape) ?: 1,
@@ -110,6 +112,8 @@ internal fun Preferences.legacyBookshelfHeaderStyle(): BookshelfHeaderStyle {
 internal fun BookshelfSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.bookGroupStyle to bookGroupStyle,
     PreferKey.hideEmptyGroups to hideEmptyGroups,
+    PreferKey.wenku8ShowArchiveShelf to wenku8ShowArchiveShelf,
+    PreferKey.wenku8ArchiveShelfBookCount to wenku8ArchiveShelfBookCount.coerceIn(1, 100),
     PreferKey.bookshelfSort to bookshelfSort,
     PreferKey.bookshelfSortOrder to bookshelfSortOrder,
     PreferKey.showUnread to showUnread,

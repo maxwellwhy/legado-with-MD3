@@ -118,14 +118,30 @@ class CloudTtsAudioSynthesizer internal constructor(
         output.writeBytes(audio.bytes)
         output.length() > 0
     }
-
     private suspend fun synthesizeWithProvider(
         engine: CloudTtsEngine,
         request: CloudTtsSynthesisRequest,
     ): CloudTtsAudio {
+        val provider = registry.get(engine.provider)
         return try {
-            registry.get(engine.provider).synthesizeSuspend(engine, request)
+            try {
+                provider.synthesizeSuspend(engine, request)
+            } catch (failure: Wenku8SpeechFailure) {
+                if (!failure.contentFailure || request.text.length <= 100) throw failure
+                // Independent MP3 frames can be concatenated; retain the original queue/UTF-16 cursor.
+                val parts = io.legado.app.domain.model.readaloud.wenku8SpeechSegments(request.text, 80)
+                if (parts.size <= 1) throw failure
+                val result = java.io.ByteArrayOutputStream()
+                for (part in parts) {
+                    val audio = provider.synthesizeSuspend(engine, request.copy(text = part.text))
+                    if (result.size() + audio.bytes.size > 8 * 1024 * 1024) throw failure
+                    result.write(audio.bytes)
+                }
+                CloudTtsAudio(result.toByteArray(), "mp3")
+            }
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: Wenku8SpeechFailure) {
             throw e
         } catch (e: IllegalArgumentException) {
             val raw = e.message ?: e.javaClass.simpleName

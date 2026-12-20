@@ -22,6 +22,7 @@ object DatabaseMigrations {
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_82_83, migration_98_99, migration_99_100,
             migration_102_103, migration_123_124, migration_124_125, migration_127_128,
+            migration_136_138, migration_137_138,
         )
     }
 
@@ -898,4 +899,55 @@ object DatabaseMigrations {
             db.execSQL("ALTER TABLE highlightRules_r56 RENAME TO highlightRules")
         }
     }
+    /**
+     * 136/137 → 138：Azuki 换基座合并版。
+     *
+     * v136 有两种形态：Azuki 的（readRecordSession 带每日统计五列，books/highlightRules
+     * 无上游新列）与 MD3 的（books 带 seriesId/seriesOrder、highlightRules 带四列夜间色，
+     * readRecordSession 无统计列）；v137 在 MD3 形态上多了 book_series 表。
+     * 两条迁移共用同一套「条件补列」：哪列缺补哪列、book_series 缺表才建，
+     * 因此从任一形态出发、经任一路径（136→138 直达或 136→137→138）结果一致。
+     */
+    private fun migrateTo138(db: SupportSQLiteDatabase) {
+        fun columns(table: String): Set<String> {
+            val names = mutableSetOf<String>()
+            db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) names.add(cursor.getString(nameIndex))
+            }
+            return names
+        }
+        fun addColumnIfMissing(table: String, column: String, definition: String) {
+            if (column !in columns(table)) {
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+            }
+        }
+        // 上游 v135：highlightRules 四列夜间色（可空，null = 跟随白天）
+        addColumnIfMissing("highlightRules", "textColorNight", "INTEGER")
+        addColumnIfMissing("highlightRules", "bgColorNight", "INTEGER")
+        addColumnIfMissing("highlightRules", "borderColorNight", "INTEGER")
+        addColumnIfMissing("highlightRules", "underlineColorNight", "INTEGER")
+        // 上游 v136：books 系列收纳归属与卷序
+        addColumnIfMissing("books", "seriesId", "TEXT")
+        addColumnIfMissing("books", "seriesOrder", "INTEGER NOT NULL DEFAULT 0")
+        // 上游 v137：系列独立封面表
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `book_series` (`name` TEXT NOT NULL, `cover` TEXT, PRIMARY KEY(`name`))"
+        )
+        // Azuki v135/136：readRecordSession 每日统计五列（可空，历史会话为 null）
+        addColumnIfMissing("readRecordSession", "readTime", "INTEGER")
+        addColumnIfMissing("readRecordSession", "recordDate", "TEXT")
+        addColumnIfMissing("readRecordSession", "chapterProgress", "REAL")
+        addColumnIfMissing("readRecordSession", "highestChapterIndex", "INTEGER")
+        addColumnIfMissing("readRecordSession", "highestChapterProgress", "REAL")
+    }
+
+    private val migration_136_138 = object : Migration(136, 138) {
+        override fun migrate(db: SupportSQLiteDatabase) = migrateTo138(db)
+    }
+
+    private val migration_137_138 = object : Migration(137, 138) {
+        override fun migrate(db: SupportSQLiteDatabase) = migrateTo138(db)
+    }
+
 }

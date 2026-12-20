@@ -16,6 +16,7 @@ data class HomeReadingBook(
     val coverPath: String?,
     val chapterTitle: String?,
     val chapterProgress: Float?,
+    val chapterIndex: Int? = null,
     val isPrivate: Boolean,
 )
 
@@ -45,7 +46,7 @@ enum class HomeDashboardSection(val storageValue: String) {
 }
 
 val DEFAULT_HOME_DASHBOARD_SECTIONS: Set<HomeDashboardSection> =
-    HomeDashboardSection.entries.toSet()
+    HomeDashboardSection.entries.toSet() - HomeDashboardSection.WebDavBackup
 
 internal const val LEGACY_DIMENSIONAL_BOOKSHELF_SECTION = "dimensional_bookshelf"
 

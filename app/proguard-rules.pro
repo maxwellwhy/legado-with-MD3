@@ -147,3 +147,7 @@
 -dontwarn java.lang.management.**
 -dontwarn io.ktor.util.debug.IntellijIdeaDebugDetector
 -keep,allowobfuscation class io.ktor.util.debug.** { *; }
+
+# Persisted/reflectively deserialized speech selection and voice traits must survive R8.
+-keep class io.legado.app.domain.model.readaloud.ReadAloudEngineSelection { *; }
+-keep class io.legado.app.domain.model.readaloud.CloudTtsVoiceConfig { *; }

@@ -33,8 +33,19 @@ data class ReadRecordSession(
     val startTime: Long = 0,
     val endTime: Long = 0,
 
+    /** Actual active time; never infer it from the first/last wall-clock span of a daily row. */
+    val readTime: Long? = null,
+    val recordDate: String? = null,
+
     // 本次阅读时所在的章节序号（durChapterIndex），用于时间线定位章节标题；不是字数
-    val words: Long = 0
+    val words: Long = 0,
+    // Fraction at the last position in words, independent of the furthest position below.
+    val chapterProgress: Double? = null,
+
+    // Separate from the last visited chapter: reviewing earlier text must not lower this pair.
+    val highestChapterIndex: Int? = null,
+    // Fraction within highestChapterIndex, 0..1. Null means the chapter size was unknown.
+    val highestChapterProgress: Double? = null,
 ) {
     /** 跨设备稳定身份，不依赖 Room 自动生成的数据库行 ID。 */
     val stableFingerprint: String
@@ -44,4 +55,9 @@ data class ReadRecordSession(
     /** 判断会话是否属于指定书籍副本；副本、书名、作者三者都必须一致。 */
     fun matchesBook(url: String, name: String, author: String): Boolean =
         bookUrl == url && bookName == name && bookAuthor == author
+}
+
+/** Continuous reading shows only the final chapter, while retaining the first row identity for deletion. */
+internal fun mergeReadSessionsForTimeline(sessions: List<ReadRecordSession>): List<ReadRecordSession> {
+    return sessions.toDailyReadingRecords().sortedBy { it.startTime }
 }

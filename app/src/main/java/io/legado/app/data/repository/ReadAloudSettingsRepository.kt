@@ -76,6 +76,9 @@ class ReadAloudSettingsRepository : ReadAloudSettingsGateway {
 }
 
 internal fun Preferences.toReadAloudSettings(): ReadAloudSettings = ReadAloudSettings(
+    wenku8Speed = compatDsValue(ReadAloudKeys.Wenku8Speed, 1f).let { if (it.isFinite()) it.coerceIn(.5f, 3f) else 1f },
+    wenku8Initialized = compatDsValue(ReadAloudKeys.Wenku8Initialized, false),
+    wenku8Cursors = compatDsValue(ReadAloudKeys.Wenku8Cursors, "{}"),
     ttsEngine = compatDsString(PreferKey.ttsEngine),
     voicePreviewText = compatDsString(PreferKey.voicePreviewText),
     ttsParagraphInterval = compatDsValue(ReadAloudKeys.TtsParagraphInterval, 0),
@@ -152,6 +155,9 @@ private fun Preferences.compatContentSplitSymbols(): Set<String> =
     compatDsValue(ReadAloudKeys.ReadAloudContentSplitSymbols, emptySet())
 
 internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
+    ReadAloudKeys.Wenku8Speed.name to wenku8Speed,
+    ReadAloudKeys.Wenku8Initialized.name to wenku8Initialized,
+    ReadAloudKeys.Wenku8Cursors.name to wenku8Cursors,
     PreferKey.ttsEngine to ttsEngine,
     PreferKey.voicePreviewText to voicePreviewText,
     PreferKey.ttsParagraphInterval to ttsParagraphInterval,
@@ -192,6 +198,9 @@ internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
 )
 
 private object ReadAloudKeys {
+    val Wenku8Speed = floatPreferencesKey("wenku8_listening_speed")
+    val Wenku8Initialized = booleanPreferencesKey("wenku8_listening_initialized")
+    val Wenku8Cursors = stringPreferencesKey("wenku8_listening_cursors")
     val TtsParagraphInterval = intPreferencesKey(PreferKey.ttsParagraphInterval)
     val AudioCacheCleanTime = intPreferencesKey(PreferKey.audioCacheCleanTime)
     val IgnoreAudioFocus = booleanPreferencesKey(PreferKey.ignoreAudioFocus)

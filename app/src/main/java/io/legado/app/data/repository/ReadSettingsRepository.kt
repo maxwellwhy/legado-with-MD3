@@ -1,5 +1,7 @@
 package io.legado.app.data.repository
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -41,6 +43,11 @@ class ReadSettingsRepository(
             toPrefMap = ReadSettings::toGatewayPrefMap,
             transform = transform,
         )
+    }
+
+    /** Upgrade the established reader menu preferences once, preserving future user changes. */
+    fun ensureBookmarkToolButton(context: Context) {
+        migrateBookmarkToolButton(context.getSharedPreferences("tool_button_config", Context.MODE_PRIVATE))
     }
 
     suspend fun setScreenOrientation(value: String) =
@@ -465,7 +472,7 @@ class ReadSettingsRepository(
             readMenuIconShowText = compatDsValue(Keys.ReadMenuIconShowText, false),
             readMenuIconStyle = compatDsValue(Keys.ReadMenuIconStyle, 0),
             titleBarIconStyle = compatDsValue(Keys.TitleBarIconStyle, 0),
-            readMenuIconItemsPerRow = compatDsValue(Keys.ReadMenuIconItemsPerRow, 5),
+            readMenuIconItemsPerRow = compatDsValue(Keys.ReadMenuIconItemsPerRow, 6),
             readMenuIconRowCount = compatDsValue(Keys.ReadMenuIconRowCount, 1),
             readMenuBottomCornerRadius = compatDsValue(Keys.ReadMenuBottomCornerRadius, 32),
             readMenuFloatingBottomBar = compatDsValue(Keys.ReadMenuFloatingBottomBar, true),
@@ -485,7 +492,7 @@ class ReadSettingsRepository(
             ),
             readMenuBottomBarBlurStyle = compatDsValue(Keys.ReadMenuBottomBarBlurStyle, ReadMenuBlurStyle.Solid),
             readMenuBlurRadius = compatDsValue(Keys.ReadMenuBlurRadius, 24),
-            readMenuBlurAlpha = compatDsValue(Keys.ReadMenuBlurAlpha, 85),
+            readMenuBlurAlpha = compatDsValue(Keys.ReadMenuBlurAlpha, 100),
             readMenuBlurColor = compatDsValue(Keys.ReadMenuBlurColor, 0),
             readMenuBlurColorNight = compatDsValue(Keys.ReadMenuBlurColorNight, 0),
             readMenuPaletteStyle = compatDsValue(Keys.ReadMenuPaletteStyle, ""),
@@ -498,7 +505,7 @@ class ReadSettingsRepository(
             titleBarIconPosition = compatDsValue(Keys.TitleBarIconPosition, 3),
             showTitleBarIcons = compatDsValue(Keys.ShowTitleBarIcons, false),
             chineseConverterType = compatDsValue(Keys.ChineseConverterType, 0),
-            showMenuIcon = compatDsValue(Keys.ShowMenuIcon, false),
+            showMenuIcon = compatDsValue(Keys.ShowMenuIcon, true),
             titleBarCompact = compatDsValue(Keys.TitleBarCompact, false),
             moreActionsConfig = compatDsValue(Keys.MoreActionsConfig, ""),
         )
@@ -766,3 +773,17 @@ internal fun ReadSettings.toGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.titleBarCompact to titleBarCompact,
     PreferKey.moreActionsConfig to moreActionsConfig,
 )
+
+internal fun migrateBookmarkToolButton(preferences: SharedPreferences) {
+    if (preferences.getBoolean("azuk_bookmark_shortcut_v1", false)) return
+    val existing = preferences.getString("tool_buttons", null)
+    val tokens = existing?.split(';')?.filter { it.isNotBlank() && it.substringBefore(',') != "addBookmark" }
+        ?.toMutableList() ?: mutableListOf("search,true", "auto_page,true", "catalog,true", "read_aloud,true", "setting,true")
+    val catalog = tokens.indexOfFirst { it == "catalog,true" }
+    val insertion = if (catalog >= 0) catalog + 1 else 0
+    tokens.add(insertion, "addBookmark,true")
+    preferences.edit()
+        .putString("tool_buttons", tokens.joinToString(";"))
+        .putBoolean("azuk_bookmark_shortcut_v1", true)
+        .apply()
+}

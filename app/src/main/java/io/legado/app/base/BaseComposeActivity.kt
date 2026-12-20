@@ -41,6 +41,8 @@ import io.legado.app.ui.book.read.rememberEyeProtectionActive
 import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.AppTheme
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.theme.LocalAppUiConfiguration
+import io.legado.app.core.designsystem.wenku8.Wenku8Design
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.disableAutoFill
 import io.legado.app.utils.isNightMode
@@ -198,6 +200,8 @@ abstract class BaseComposeActivity(
     @Composable
     private fun SyncWindowBackground() {
         if (transparent) return
+        val isWenku8 = LocalAppUiConfiguration.current.theme.appTheme == Wenku8Design.ThemeValue
+        val isDark = LegadoTheme.isDark
         val backgroundColor = when (LegadoTheme.composeEngine) {
             ComposeEngine.Miuix -> {
                 MiuixTheme.colorScheme.surface
@@ -207,6 +211,12 @@ abstract class BaseComposeActivity(
             }
         }
         SideEffect {
+            if (isWenku8) {
+                // Keep the existing window owner; derive icon contrast from the resolved palette.
+                setStatusBarColorAuto(backgroundColor.toArgb(), true)
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightNavigationBars = !isDark
+            }
             if (!hasWindowBgImage) {
                 val colorInt = backgroundColor.toArgb()
                 if (lastWindowBgColor != colorInt) {

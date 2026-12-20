@@ -38,6 +38,7 @@ class HomeDashboardRepository(
                         row.customCoverUrl
                     },
                     chapterTitle = row.chapterTitle,
+                    chapterIndex = row.chapterIndex,
                     isPrivate = row.isPrivate,
                     chapterProgress = if (
                         row.totalChapterNum != null &&

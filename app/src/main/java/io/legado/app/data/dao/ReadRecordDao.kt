@@ -60,20 +60,28 @@ interface ReadRecordDao {
             book.origin AS origin,
             book.coverUrl AS coverUrl,
             book.customCoverUrl AS customCoverUrl,
-            book.durChapterTitle AS chapterTitle,
+            CASE WHEN lastSession.id IS NOT NULL AND (book.bookUrl IS NULL OR lastSession.endTime >= book.durChapterTime)
+                THEN (SELECT title FROM chapters WHERE bookUrl = lastSession.bookUrl AND `index` = lastSession.words LIMIT 1)
+                ELSE book.durChapterTitle END AS chapterTitle,
             book.totalChapterNum AS totalChapterNum,
-            book.durChapterIndex AS chapterIndex,
+            CASE WHEN lastSession.id IS NOT NULL AND (book.bookUrl IS NULL OR lastSession.endTime >= book.durChapterTime)
+                THEN lastSession.words ELSE book.durChapterIndex END AS chapterIndex,
             CASE WHEN book.isPrivate = 1 OR (book.`group` & $PRIVATE_GROUP_MASK) <> 0
                 THEN 1 ELSE 0 END AS isPrivate
         FROM recent
-        LEFT JOIN books AS book ON book.bookUrl = (
+        LEFT JOIN readRecordSession AS lastSession ON lastSession.id = (
+            SELECT id FROM readRecordSession WHERE bookName = recent.bookName AND bookAuthor = recent.bookAuthor
+            ORDER BY endTime DESC, startTime DESC, id DESC LIMIT 1
+        )
+        LEFT JOIN books AS book ON book.bookUrl = COALESCE(
+            (SELECT bookUrl FROM books WHERE bookUrl = lastSession.bookUrl), (
             SELECT candidate.bookUrl
             FROM books AS candidate
             WHERE candidate.name = recent.bookName
                 AND candidate.author = recent.bookAuthor
             ORDER BY candidate.durChapterTime DESC, candidate.bookUrl ASC
             LIMIT 1
-        )
+        ))
         ORDER BY recent.lastRead DESC
         """
     )
@@ -207,7 +215,7 @@ interface ReadRecordDao {
         WHERE deviceId = :deviceId 
         AND bookName = :bookName 
         AND bookAuthor = :bookAuthor 
-        AND STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime')) = :date 
+        AND COALESCE(recordDate, STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime'))) = :date
         ORDER BY startTime ASC
     """)
     suspend fun getSessionsByBookAndDate(
@@ -223,7 +231,7 @@ interface ReadRecordDao {
     @Query("""
     SELECT * FROM readRecordSession 
     WHERE deviceId = :deviceId 
-    AND STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime')) = :date 
+    AND COALESCE(recordDate, STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime'))) = :date
     ORDER BY startTime ASC
     """)
     suspend fun getSessionsByDate(deviceId: String, date: String): List<ReadRecordSession>
@@ -357,7 +365,7 @@ interface ReadRecordDao {
         WHERE deviceId = :deviceId 
         AND bookName = :bookName 
         AND bookAuthor = :bookAuthor 
-        AND STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime')) = :date
+        AND COALESCE(recordDate, STRFTIME('%Y-%m-%d', datetime(startTime/1000, 'unixepoch', 'localtime'))) = :date
     """
     )
     suspend fun deleteSessionsByBookAndDate(

@@ -17,6 +17,9 @@ data class CloudTtsEngine(
 )
 
 enum class CloudTtsProviderType(val storageValue: String) {
+    DeepSeek("deepseek"),
+    Wenku8Edge("wenku8_edge"),
+    Wenku8Ssml("wenku8_ssml"),
     OpenAiSpeech("openai_speech"),
     GeminiTts("gemini_tts"),
     Mimo("mimo"),
@@ -52,6 +55,15 @@ enum class CloudTtsVoiceCatalogType {
 
 val CloudTtsProviderType.profile: CloudTtsProviderProfile
     get() = when (this) {
+        CloudTtsProviderType.DeepSeek -> CloudTtsProviderProfile(
+            displayName = "DeepSeek 语音", audioFormats = listOf("wav"),
+        )
+        CloudTtsProviderType.Wenku8Edge -> CloudTtsProviderProfile(
+            displayName = "自然在线", voiceCatalogType = CloudTtsVoiceCatalogType.Remote,
+        )
+        CloudTtsProviderType.Wenku8Ssml -> CloudTtsProviderProfile(
+            displayName = "自定义 SSML 接口", apiKeyLabel = "密钥或令牌",
+        )
         CloudTtsProviderType.OpenAiSpeech -> CloudTtsProviderProfile(
             displayName = "OpenAI Speech",
             defaultModel = "gpt-4o-mini-tts",

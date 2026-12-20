@@ -13,7 +13,7 @@ data class ThemeExportData(
     val customMode: String? = "tonalSpot",
     val customContrast: String = "Default",
     val launcherIcon: String = "ic_launcher",
-    val isPredictiveBackEnabled: Boolean = true,
+    val isPredictiveBackEnabled: Boolean = false,
     val fontScale: Int = 10,
     val enableDeepPersonalization: Boolean = false,
     val cPrimary: Int = 0,

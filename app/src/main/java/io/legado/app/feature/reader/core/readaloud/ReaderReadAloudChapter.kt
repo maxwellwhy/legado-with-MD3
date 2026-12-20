@@ -94,6 +94,7 @@ data class ReaderReadAloudChapter(
             semanticContent: String,
             pageStarts: List<Int>,
             contentSplitMode: ReadAloudContentSplitMode = ReadAloudContentSplitMode.Paragraph,
+            wenku8Segments: Boolean = false,
         ): ReaderReadAloudChapter {
             val normalizedStarts = pageStarts
                 .asSequence()
@@ -103,7 +104,8 @@ data class ReaderReadAloudChapter(
                 .toList()
                 .ifEmpty { listOf(0) }
             val policy = ContentSplitPolicies.forMode(contentSplitMode)
-            val units = ReadAloudContentSplitter.splitLines(semanticContent, policy)
+            val units = if (wenku8Segments) io.legado.app.domain.model.readaloud.wenku8SpeechSegments(semanticContent)
+                else ReadAloudContentSplitter.splitLines(semanticContent, policy)
             val paragraphs = units.map { it.toParagraph(isParagraphEnd = true) }
             // 页边界用整段单元切分，保证 pageParagraphs 与 paragraphs 粒度一致：
             // 按页朗读时「整页」划分应由调用方另外选择 Page 划分方式。

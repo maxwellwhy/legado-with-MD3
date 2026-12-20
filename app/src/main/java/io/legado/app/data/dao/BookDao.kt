@@ -956,6 +956,10 @@ interface BookDao {
         }
     }
 
+    /** Opening a reader must refresh shelf ordering without overwriting any reading progress. */
+    @Query("UPDATE books SET durChapterTime = :openedAt WHERE bookUrl = :bookUrl")
+    fun markBookOpened(bookUrl: String, openedAt: Long)
+
     @Query("update books set durChapterPos = :pos where bookUrl = :bookUrl")
     fun upProgress(bookUrl: String, pos: Int)
 

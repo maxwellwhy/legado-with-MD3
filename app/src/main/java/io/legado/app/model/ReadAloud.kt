@@ -48,10 +48,8 @@ object ReadAloud {
     private var aloudClass: Class<*>
         get() = selectedAloudClass ?: getReadAloudClass().also { selectedAloudClass = it }
         set(value) { selectedAloudClass = value }
-    val ttsEngine get() = (bookSession.book ?: ReadBook.book)?.getTtsEngine() ?: aloudSettingsGateway.currentSettings.ttsEngine
-
-    // 链路解析会挪到后台线程（见 requestIdlePlaybackChainResolution），这些副产物对所有线程可见
-    @Volatile
+    // Both settings entry points select one application-wide narrator engine.
+    val ttsEngine get() = aloudSettingsGateway.currentSettings.ttsEngine
     var httpTTS: HttpTTS? = null
     @Volatile
     var coordinatorDefaultEngineType: String = ReadAloudVoice.ENGINE_SYSTEM
@@ -132,7 +130,12 @@ object ReadAloud {
             PlaybackSpeedLimits.SYSTEM_TTS_MAX
         }
 
-    private fun getReadAloudClass(): Class<*> {        val ttsEngine = ttsEngine
+    val isWenku8Online: Boolean
+        get() = GSON.fromJsonObject<ReadAloudEngineSelection>(ttsEngine).getOrNull()
+            ?.engineId?.startsWith("wenku8-") == true
+
+    private fun getReadAloudClass(): Class<*> {
+        val ttsEngine = ttsEngine
         GSON.fromJsonObject<ReadAloudEngineSelection>(ttsEngine).getOrNull()
             ?.takeIf { it.engineType == ReadAloudVoice.ENGINE_CLOUD }
             ?.let { selection ->
@@ -277,11 +280,13 @@ object ReadAloud {
     }
 
     internal fun playRequest(context: Context, request: ReadAloudBookSession.Snapshot,
-        play: Boolean = true, pageIndex: Int = 0, startPos: Int = 0, chapterPosition: Int? = null) {
+        play: Boolean = true, pageIndex: Int = 0, startPos: Int = 0, chapterPosition: Int? = null,
+        clipPositionMs: Long? = null, clipTextHash: String? = null) {
         val requestedBook = request.book ?: return
         val id = ++requestId
         val application = context.applicationContext
         requests.launch {
+            org.koin.core.context.GlobalContext.get().getOrNull<io.legado.app.domain.gateway.Wenku8ListeningGateway>()?.initialize()
             if (BaseReadAloudService.isAlive &&
                 (!BaseReadAloudService.isRun || !bookSession.owns(requestedBook.bookUrl))
             ) {
@@ -294,12 +299,12 @@ object ReadAloud {
             }
             if (id != requestId) return@launch
             bookSession.adopt(request)
-            startPlayback(application, play, pageIndex, startPos, chapterPosition)
+            startPlayback(application, play, pageIndex, startPos, chapterPosition, clipPositionMs, clipTextHash)
         }
     }
 
     private fun startPlayback(context: Context, play: Boolean, pageIndex: Int, startPos: Int,
-        chapterPosition: Int?) {
+        chapterPosition: Int?, clipPositionMs: Long? = null, clipTextHash: String? = null) {
         if (!BaseReadAloudService.isRun) {
             aloudClass = getReadAloudClass()
         }
@@ -318,6 +323,8 @@ object ReadAloud {
         intent.putExtra("startPos", startPos)
         intent.putExtra("sessionGeneration", bookSession.state.value.generation)
         chapterPosition?.let { intent.putExtra("chapterPosition", it) }
+        clipPositionMs?.let { intent.putExtra("wenku8ClipPositionMs", it) }
+        clipTextHash?.let { intent.putExtra("wenku8ClipTextHash", it) }
         LogUtils.d("ReadAloud", intent.toString())
         try {
             if (BaseReadAloudService.isRun) {

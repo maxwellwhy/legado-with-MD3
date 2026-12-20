@@ -50,6 +50,8 @@ object ReaderAndroidPaintFactory {
         typefaceCache[key]?.let { return it }
         val base = runCatching {
             when {
+                path == io.legado.app.help.BUNDLED_READING_FONT ->
+                    Typeface.createFromAsset(appCtx.assets, "font/fz_jingkai.ttf")
                 path.startsWith("content://", ignoreCase = true) ->
                     appCtx.contentResolver.openFileDescriptor(path.toUri(), "r")?.use {
                         Typeface.Builder(it.fileDescriptor).build()

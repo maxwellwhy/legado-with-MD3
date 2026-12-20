@@ -13,6 +13,12 @@ class ReadAloudSessionStore {
     private val _state = MutableStateFlow(ReadAloudSessionState())
     val state = _state.asStateFlow()
 
+    fun updateTransport(positionMs: Long = 0, durationMs: Long = 0, preparing: Boolean = false, error: String? = null) {
+        _state.update { it.copy(clipPositionMs = positionMs.coerceAtLeast(0), clipDurationMs = durationMs.coerceAtLeast(0), preparing = preparing, error = error) }
+    }
+
+    fun recordSkippedSegment() { _state.update { it.copy(skippedSegments = it.skippedSegments + 1) } }
+
     fun setStatus(status: ReadAloudSessionStatus) {
         _state.update { it.copy(status = status) }
     }

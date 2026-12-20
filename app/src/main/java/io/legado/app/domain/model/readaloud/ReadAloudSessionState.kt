@@ -7,6 +7,11 @@ enum class ReadAloudSessionStatus {
 }
 
 data class ReadAloudSessionState(
+    val clipPositionMs: Long = 0,
+    val clipDurationMs: Long = 0,
+    val preparing: Boolean = false,
+    val error: String? = null,
+    val skippedSegments: Int = 0,
     val status: ReadAloudSessionStatus = ReadAloudSessionStatus.Idle,
     val playback: ReadAloudPlaybackInfo = ReadAloudPlaybackInfo(),
     val timerMinutes: Int = 0,

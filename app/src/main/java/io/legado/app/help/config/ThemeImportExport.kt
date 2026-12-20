@@ -279,7 +279,7 @@ object ThemeImportExport {
             customMode = root.nullableString("g"),
             customContrast = root.string("h", "Default"),
             launcherIcon = root.string("i", "ic_launcher"),
-            isPredictiveBackEnabled = root.boolean("j", true),
+            isPredictiveBackEnabled = root.boolean("j", false),
             fontScale = root.int("k", 10),
             enableDeepPersonalization = root.boolean("l"),
             cPrimary = root.int("m"),

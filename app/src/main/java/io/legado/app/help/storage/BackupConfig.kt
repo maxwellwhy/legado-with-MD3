@@ -376,6 +376,8 @@ object BackupConfig {
     private val bookshelfPrefKeys = arrayOf(
         PreferKey.bookshelfLayout,
         PreferKey.bookshelfLayoutModePortrait,
+        PreferKey.wenku8ShowArchiveShelf,
+        PreferKey.wenku8ArchiveShelfBookCount,
         PreferKey.bookshelfLayoutModeLandscape,
         PreferKey.bookshelfLayoutCompact,
         PreferKey.bookshelfListCoverCenter,

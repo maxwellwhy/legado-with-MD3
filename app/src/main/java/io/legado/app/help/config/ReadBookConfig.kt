@@ -583,7 +583,7 @@ object ReadBookConfig {
         private val darkStatusIcon: Boolean = true,//白天是否暗色状态栏
         private val darkStatusIconNight: Boolean = false,//晚上是否暗色状态栏
         private val darkStatusIconEInk: Boolean = true,
-        private val textColor: String = "#3E3D3B",//白天文字颜色
+        private val textColor: String = "#354231",//白天文字颜色
         private val textColorNight: String = "#ADADAD",//夜间文字颜色
         private val textColorEInk: String = "#000000",
         private val textAccentColor: String = "#834E00",//白天强调文字颜色
@@ -594,7 +594,7 @@ object ReadBookConfig {
         // 翻页动画速度挡位 0:极速(240ms) 1:快速(300ms) 2:适中(360ms,默认) 3:优雅(540ms)。
         // 只改翻页动画的折算基准时长，不参与排版。
         private val pageAnimSpeed: Int = 2,
-        val textFont: String = "",//字体
+        val textFont: String = io.legado.app.help.BUNDLED_READING_FONT,//内置楷体
         val titleFont: String = "",//标题字体
         val headerFont: String = "",//页眉字体
         val footerFont: String = "",//页脚字体
@@ -602,7 +602,7 @@ object ReadBookConfig {
         val footerFontSize: Int = 12,//页脚字号
         val applyHeaderStyle: Boolean = true,//页脚是否应用页眉字体样式
         val textBold: Int = 500,//是否粗体字 0:正常, 1:粗体, 2:细体
-        val textSize: Int = 20,//文字大小
+        val textSize: Int = 22,//文字大小
         val textItalic: Boolean = false,// 是否启用斜体
         val textShadow: Boolean = false,// 是否启用阴影
         val shadowRadius: Float = 16f,// 阴影模糊半径
@@ -612,15 +612,15 @@ object ReadBookConfig {
         private val shadowColorN: String = "#3E3D3B",
         val letterSpacing: Float = 0.1f,//字间距
         val lineSpacingExtra: Int = 12,//行间距
-        val paragraphSpacing: Int = 2,//段距
+        val paragraphSpacing: Int = 3,//段距
         val titleMode: Int = 0,//标题位置 0:居左 1:居中 2:隐藏
-        val titleSize: Int = 4,//标题字号：相对模式为相对正文的偏移，绝对模式为绝对 sp
+        val titleSize: Int = 0,//标题字号：相对模式为相对正文的偏移，绝对模式为绝对 sp
         val titleSizeRelative: Boolean? = null,//是否相对正文：null 表示按旧值自动识别
         val titleTopSpacing: Int = 0,
         val titleBottomSpacing: Int = 0,
         val titleColor: Int = 0,
         val titleColorNight: Int = 0,
-        val titleBold: Int = 500,//是否粗体字 0:正常, 1:粗体, 2:细体
+        val titleBold: Int = 900,//是否粗体字 0:正常, 1:粗体, 2:细体
         val titleLineSpacingExtra: Int = 12,
         val titleLineSpacingSub: Int = 12,
         val titleSegType: Int = 0,//分段模式
@@ -641,10 +641,10 @@ object ReadBookConfig {
         val paddingLeft: Int = 16,
         val paddingRight: Int = 16,
         val paddingTop: Int = 6,
-        val headerPaddingBottom: Int = 0,
+        val headerPaddingBottom: Int = 6,
         val headerPaddingLeft: Int = 16,
         val headerPaddingRight: Int = 16,
-        val headerPaddingTop: Int = 0,
+        val headerPaddingTop: Int = 6,
         val footerPaddingBottom: Int = 6,
         val footerPaddingLeft: Int = 16,
         val footerPaddingRight: Int = 16,
@@ -675,7 +675,7 @@ object ReadBookConfig {
         @Transient
         val menuIconStyle: Int = 0,
         @Transient
-        val menuIconItemsPerRow: Int = 5,
+        val menuIconItemsPerRow: Int = 6,
         @Transient
         val menuIconRowCount: Int = 1,
         @Transient

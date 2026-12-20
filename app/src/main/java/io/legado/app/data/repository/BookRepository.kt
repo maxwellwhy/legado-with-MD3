@@ -8,12 +8,17 @@ import io.legado.app.data.dao.GroupBookCount
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.ShelfBookSummary
+import io.legado.app.data.entities.readRecord.ReadRecordSession
+import io.legado.app.data.entities.readRecord.furthestChapter
+import io.legado.app.domain.model.ReadingChapterReference
 import io.legado.app.ui.main.bookshelf.BookShelfItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 
@@ -79,6 +84,43 @@ class BookRepository(
             if (bookUrl.isNullOrEmpty()) return@withContext null
 
             bookChapterDao.getChapterTitleByUrlAndIndex(bookUrl, chapterIndex)
+        }
+    }
+
+    /** Refresh on directory changes; prefer the exact copy that supplied the furthest position. */
+    fun observeReadingChapterReferences(sessions: List<ReadRecordSession>): Flow<Map<Pair<String, String>, ReadingChapterReference>> {
+        if (sessions.isEmpty()) return flowOf(emptyMap())
+        val requests = sessions.groupBy { it.bookName to it.bookAuthor }.mapValues { (_, rows) ->
+            rows.maxWith(compareBy<ReadRecordSession> { it.furthestChapter }
+                .thenBy { it.highestChapterProgress ?: -1.0 }.thenBy { it.endTime }.thenBy { it.id })
+        }
+        return appDb.invalidationTracker.createFlow("books", "chapters").map {
+            withContext(Dispatchers.IO) {
+                appDb.withTransaction {
+                    requests.mapValues { (identity, session) ->
+                        val chapter = session.furthestChapter
+                        val exact = session.bookUrl.takeIf { it.isNotBlank() }?.let(bookDao::getBook)
+                            ?.takeIf { it.name == identity.first && it.author == identity.second }
+                        val book = exact ?: bookDao.findByName(identity.first)
+                            .filter { it.author == identity.second }.singleOrNull()
+                        val title = book?.let { bookChapterDao.getChapterTitleByUrlAndIndex(it.bookUrl, chapter) }
+                            ?.takeIf { it.isNotBlank() }
+                        val total = book?.let { maxOf(it.totalChapterNum, bookChapterDao.getChapterCount(it.bookUrl)) }
+                            ?.takeIf { it > 0 && it.toLong() > chapter.toLong() }
+                        val current = sessions.filter { it.bookName == identity.first && it.bookAuthor == identity.second }
+                            .maxWith(compareBy<ReadRecordSession> { it.endTime }.thenBy { it.startTime }.thenBy { it.id })
+                        val currentBook = current.bookUrl.takeIf { it.isNotBlank() }?.let(bookDao::getBook)
+                            ?.takeIf { it.name == identity.first && it.author == identity.second }
+                            ?: bookDao.findByName(identity.first).filter { it.author == identity.second }.singleOrNull()
+                        val currentTitle = currentBook?.let {
+                            bookChapterDao.getChapterTitleByUrlAndIndex(it.bookUrl, current.words.toInt())
+                        }
+                        val currentTotal = currentBook?.let { maxOf(it.totalChapterNum, bookChapterDao.getChapterCount(it.bookUrl)) }
+                            ?.takeIf { it > 0 && it.toLong() > current.words }
+                        ReadingChapterReference(chapter, title, total, current.words, currentTitle, currentTotal)
+                    }
+                }
+            }
         }
     }
 
@@ -238,6 +280,10 @@ class BookRepository(
         return withContext(Dispatchers.IO) {
             bookDao.getAll()
         }
+    }
+
+    suspend fun markBookOpened(bookUrl: String, openedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        bookDao.markBookOpened(bookUrl, openedAt)
     }
 
     suspend fun getLastReadBook(): Book? {

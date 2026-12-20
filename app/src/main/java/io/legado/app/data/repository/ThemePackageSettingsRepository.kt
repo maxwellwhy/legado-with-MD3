@@ -17,7 +17,7 @@ class ThemePackageSettingsRepository : ThemePackageSettingsGateway {
         customMode = AppConfigStore.getString(PreferKey.customMode) ?: "tonalSpot",
         customContrast = string(PreferKey.customContrast, "Default"),
         launcherIcon = string(PreferKey.launcherIcon, "ic_launcher"),
-        isPredictiveBackEnabled = boolean(PreferKey.isPredictiveBackEnabled, true),
+        isPredictiveBackEnabled = boolean(PreferKey.isPredictiveBackEnabled, false),
         fontScale = int(PreferKey.fontScale, 10),
         enableDeepPersonalization = boolean(PreferKey.enableDeepPersonalization, false),
         cPrimary = int(PreferKey.cPrimary, 0),

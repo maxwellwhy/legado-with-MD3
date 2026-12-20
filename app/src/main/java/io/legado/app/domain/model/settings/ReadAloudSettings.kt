@@ -45,6 +45,9 @@ enum class ReadAloudTimerMode(val storageValue: String) {
 }
 
 data class ReadAloudSettings(
+    val wenku8Speed: Float = 1f,
+    val wenku8Initialized: Boolean = false,
+    val wenku8Cursors: String = "{}",
     val ttsEngine: String? = null,
     /** 试听用的文本；null = 用内置默认。音色行长按试听按钮可改。 */
     val voicePreviewText: String? = null,

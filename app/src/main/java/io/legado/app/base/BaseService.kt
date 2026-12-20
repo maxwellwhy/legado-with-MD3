@@ -4,7 +4,6 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import androidx.annotation.CallSuper
 import androidx.core.app.ServiceCompat
@@ -16,17 +15,15 @@ import io.legado.app.data.local.preferences.LocalPreferencesKeys
 import io.legado.app.data.repository.SettingsRepository
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.permission.Permissions
-import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.utils.LogUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
-import org.koin.java.KoinJavaComponent.get
 import kotlin.coroutines.CoroutineContext
+import android.os.Build
+import io.legado.app.lib.permission.Permissions
+import io.legado.app.lib.permission.PermissionsCompat
 
 abstract class BaseService : LifecycleService() {
 
@@ -61,20 +58,6 @@ abstract class BaseService : LifecycleService() {
         super.onCreate()
         if (!enterForeground()) return
         LifecycleHelp.onServiceCreate(this)
-        val localPreferencesRepository: SettingsRepository = get(SettingsRepository::class.java)
-        val checked: Boolean = runBlocking {
-            localPreferencesRepository.getPreference(
-                LocalPreferencesKeys.PERMISSION_CHECKED, false
-            ).first()
-        }
-        if (!checked) {
-            runBlocking {
-                localPreferencesRepository.updatePreference(
-                    LocalPreferencesKeys.PERMISSION_CHECKED, true
-                )
-            }
-            checkPermission()
-        }
     }
 
     @CallSuper

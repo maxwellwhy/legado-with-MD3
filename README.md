@@ -14,6 +14,15 @@
 
 验收包在 [Releases](https://github.com/maxwellwhy/legado-with-MD3/releases)（`azuki-debug-*` 预发布，debug 包名带 `.debug` 后缀，可与原版并存）。
 
+## 致谢
+
+本项目站在以下开源项目的肩膀上，感谢原作者们的付出：
+
+- [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) —— 基座，持续维护的 MD3 重构版
+- [AzukiPann/AzukiReader](https://github.com/AzukiPann/AzukiReader) —— 参考的改版，Wenku8 风格主题与交互的移植实现
+- [mikufoxxx/Wenku8_Flutter](https://github.com/mikufoxxx/Wenku8_Flutter) —— 风格源头，奶白玻璃与档案式排版的设计出处
+- [gedoor/legado](https://github.com/gedoor/legado) —— 一切的源头，开源阅读
+
 ---
 
 # Legado with MD3（上游说明）

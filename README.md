@@ -1,4 +1,22 @@
-# Legado with MD3
+# AzukiReader 换基座版（Legado with MD3 fork）
+
+> 本仓库是个人维护的 fork，`azuki` 分支为当前开发线，`main` 跟随上游。
+
+## 来源与关系
+
+本项目由三部分拼合而成，三者关系如下：
+
+- **[HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3)（基座）**：基于开源阅读 Legado 的 Material Design 3 重构版，提供应用主体、书源引擎、数据库与阅读器。本仓库 fork 自它，`azuki` 分支以其最新代码为基座，后续跟随上游 merge。
+- **[AzukiPann/AzukiReader](https://github.com/AzukiPann/AzukiReader)（参考的改版）**：AzukiReader 本身也是 legado-with-MD3 的改版，作者在其基础上换了一套 Wenku8 风格的主题与交互（暖白纸色、档案式排版、玻璃胶囊导航、立体书架、摘录导出、阅读数据等），但已停止更新。本仓库的做法是把 AzukiReader 的独有主题/交互层移植到最新 MD3 基座上，相当于给 AzukiReader 换基座续命，包名保持 `io.azukireader.app`。
+- **[mikufoxxx/Wenku8_Flutter](https://github.com/mikufoxxx/Wenku8_Flutter)（风格来源）**：轻小说文库的 Flutter 客户端，奶白玻璃材质、档案式排版与立体书架的视觉风格源头。AzukiReader 的界面即仿照它移植到 Android Compose，本仓库经由 AzukiReader 间接继承这套风格，与 Wenku8_Flutter 无代码关系。
+
+一句话：**MD3 是骨架，AzukiReader 是参考实现，Wenku8_Flutter 是风格源头**；本仓库 = 最新 MD3 + Azuki 的 Wenku8 风格层。
+
+验收包在 [Releases](https://github.com/maxwellwhy/legado-with-MD3/releases)（`azuki-debug-*` 预发布，debug 包名带 `.debug` 后缀，可与原版并存）。
+
+---
+
+# Legado with MD3（上游说明）
 
 <p align="left">
   <a href="https://github.com/HapeLee/legado-with-MD3">简体中文</a> ｜ 

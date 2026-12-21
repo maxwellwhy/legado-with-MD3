@@ -77,6 +77,20 @@ android {
     namespace = "io.legado.app"
 
     signingConfigs {
+        // 固定 debug 签名：CI 每台 runner 自动生成的 debug key 都不同，
+        // 不固定则每轮包签名不一致、无法覆盖安装。此为公开的 debug 专用密钥，
+        // 仅用于验收包，正式版签名走 RELEASE_* 属性。
+        create("azukiDebug") {
+            storeFile = file("../signing/azuki-debug.p12")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "azuki-debug"
+            keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = true
+        }
         if (project.hasProperty("RELEASE_STORE_FILE")) {
             create("myConfig") {
                 storeFile = file(project.property("RELEASE_STORE_FILE") as String)
@@ -146,9 +160,7 @@ android {
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
-            if (project.hasProperty("RELEASE_STORE_FILE")) {
-                signingConfig = signingConfigs.getByName("myConfig")
-            }
+            signingConfig = signingConfigs.getByName("azukiDebug")
             manifestPlaceholders["app_name"] = "@string/app_name"
             isMinifyEnabled = false
             proguardFiles(

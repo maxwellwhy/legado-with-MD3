@@ -702,6 +702,8 @@ class ReadBookViewModel(
         }
     }
 
+    internal fun onReaderThemeApplied() = readBookStyleConfigRepository.notifyModeChanged()
+
     private fun rebuildReadConfigSnapshots() {
         _uiState.update {
             it.copy(

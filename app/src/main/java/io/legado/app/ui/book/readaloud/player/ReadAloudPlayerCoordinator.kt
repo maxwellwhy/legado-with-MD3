@@ -175,6 +175,7 @@ class ReadAloudPlayerCoordinator(
             speed = readAloudSettingsGateway.currentSettings.ttsSpeechRate,
             ttsFollowSys = settings.ttsFollowSys,
             maxPlaybackSpeed = ReadAloud.maxPlaybackSpeed,
+            supportsLoudnessBalance = ReadAloud.usesExoPlayerPlayback,
             timerMinutes = session.timerMinutes,
             timerMode = settings.timerMode,
             timerChapters = if (session.timerChapters > 0 || session.status != ReadAloudSessionStatus.Idle) {
@@ -214,6 +215,7 @@ class ReadAloudPlayerCoordinator(
             speed = readAloudSettingsGateway.currentSettings.ttsSpeechRate,
             ttsFollowSys = readAloudSettingsGateway.currentSettings.ttsFollowSys,
             maxPlaybackSpeed = ReadAloud.maxPlaybackSpeed,
+            supportsLoudnessBalance = ReadAloud.usesExoPlayerPlayback,
             timerMinutes = session.timerMinutes,
             timerMode = readAloudSettingsGateway.currentSettings.timerMode,
             timerChapters = if (session.timerChapters > 0 || session.status != ReadAloudSessionStatus.Idle) {
@@ -554,6 +556,7 @@ data class ReadAloudPlayerSourceState(
     val speed: Int,
     val ttsFollowSys: Boolean,
     val maxPlaybackSpeed: Float,
+    val supportsLoudnessBalance: Boolean,
     val timerMinutes: Int,
     val timerMode: String,
     val timerChapters: Int,
